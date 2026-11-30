@@ -1,0 +1,6 @@
+# Konfigurasi asisten AI / editor lokal — bukan bagian dari proyek
+.claude/
+
+# File sistem
+.DS_Store
+Thumbs.db

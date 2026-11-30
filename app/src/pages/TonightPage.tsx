@@ -1,0 +1,157 @@
+import { useMemo } from 'react';
+import * as A from 'astronomy-engine';
+import type { AppCtx } from '../App';
+import ConstFigure from '../components/ConstFigure';
+import { PLANETS, fmtDate, fmtTime, lstDeg, moonInfo, nightWindow, riseSet, solarSystem } from '../lib/astro';
+import { CONSTELLATIONS, altOf, displayName, eqToEnu } from '../lib/sky';
+
+export default function TonightPage({ ctx }: { ctx: AppCtx }) {
+  const { loc } = ctx;
+  const data = useMemo(() => {
+    const now = new Date(Date.now() + ctx.timeOffset);
+    const night = nightWindow(now, loc);
+    const sun = riseSet(A.Body.Sun, now, loc);
+    const moon = moonInfo(now);
+    const moonRs = riseSet(A.Body.Moon, now, loc);
+    // "Mid-night" sample: middle of the dark window, or 21:00 local if none.
+    const mid =
+      night.dusk && night.dawn
+        ? new Date((night.dusk.getTime() + night.dawn.getTime()) / 2)
+        : new Date(new Date(now).setHours(21, 0, 0, 0));
+    const samples = [night.dusk ?? mid, mid, night.dawn ?? mid];
+    const obs = new A.Observer(loc.lat, loc.lon, 0);
+    const solar = solarSystem(now, loc);
+    const planets = PLANETS.map((p) => {
+      const rs = riseSet(p.body, now, loc);
+      const maxAlt = Math.max(
+        ...samples.map((t) => {
+          const eq = A.Equator(p.body, t, obs, true, true);
+          return A.Horizon(t, obs, eq.ra, eq.dec).altitude;
+        }),
+      );
+      const pos = solar.find((b) => b.id === p.body)!;
+      return { ...p, rs, maxAlt, mag: pos.mag };
+    });
+    const best = CONSTELLATIONS.map((c) => ({
+      c,
+      alt: Math.max(...samples.map((t) => altOf(eqToEnu(c.ra, c.dec, lstDeg(t, loc.lon), loc.lat)))),
+      nowAlt: altOf(eqToEnu(c.ra, c.dec, lstDeg(now, loc.lon), loc.lat)),
+    }))
+      .filter((x) => x.alt > 30)
+      .sort((a, b) => a.c.rank - b.c.rank || b.alt - a.alt);
+    return { now, night, sun, moon, moonRs, planets, best };
+  }, [ctx.timeOffset, loc]);
+
+  const owned = new Set(ctx.captures.map((c) => c.constId));
+  const { moon } = data;
+  const darkness = 1 - moon.frac;
+  const score = Math.round(darkness * 100);
+
+  return (
+    <div className="scroll-page">
+      <h1>Malam Ini</h1>
+      <p className="muted">
+        📍 {loc.name} · {data.now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}
+      </p>
+
+      <section className="cards-2">
+        <div className="card">
+          <small>Matahari</small>
+          <div className="big">🌅 {fmtTime(data.sun.set)}</div>
+          <p className="muted">Terbenam · terbit {fmtTime(data.sun.rise)}</p>
+          <p className="muted">
+            Gelap total {fmtTime(data.night.dusk)} – {fmtTime(data.night.dawn)}
+          </p>
+        </div>
+        <div className="card moon-card">
+          <MoonIcon angle={moon.phaseAngle} />
+          <div>
+            <small>Bulan</small>
+            <div className="big">{moon.nama}</div>
+            <p className="muted">
+              {Math.round(moon.frac * 100)}% terang · terbit {fmtTime(data.moonRs.rise)}
+            </p>
+            <p className="muted">
+              Purnama {fmtDate(moon.nextFull)} · Bulan baru {fmtDate(moon.nextNew)}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <small>Indeks kegelapan langit (pengaruh Bulan)</small>
+        <div className="meter">
+          <i style={{ width: `${score}%` }} />
+        </div>
+        <p className="muted">
+          {score > 70
+            ? 'Sangat baik untuk berburu rasi redup 🌌'
+            : score > 40
+              ? 'Cukup — rasi terang tetap mudah dilihat'
+              : 'Bulan terang — fokus ke rasi & planet terang'}
+        </p>
+      </section>
+
+      <h2>Planet</h2>
+      <section className="list">
+        {data.planets.map((p) => (
+          <button
+            key={p.body}
+            className="list-row"
+            onClick={() => {
+              ctx.setTarget({ planet: p.body, name: p.nama });
+              ctx.go('sky');
+            }}
+          >
+            <span className="dot" style={{ background: p.color }} />
+            <b>{p.nama}</b>
+            <span className="muted">mag {p.mag.toFixed(1)}</span>
+            <span className="grow" />
+            <span className="muted">
+              ↑{fmtTime(p.rs.rise)} ↓{fmtTime(p.rs.set)}
+            </span>
+            <span className={`tag ${p.maxAlt > 15 ? 'ok' : ''}`}>{p.maxAlt > 15 ? 'Terlihat' : 'Rendah'}</span>
+          </button>
+        ))}
+      </section>
+
+      <h2>Rasi terbaik malam ini</h2>
+      <p className="muted">Rasi yang naik lebih dari 30° malam ini. Yang belum kamu koleksi ditandai ✨.</p>
+      <section className="const-grid">
+        {data.best.slice(0, 24).map(({ c, nowAlt }) => (
+          <button
+            key={c.id}
+            className={`const-tile ${owned.has(c.id) ? 'owned' : ''}`}
+            onClick={() => {
+              ctx.setTarget({ kind: 'const', name: c.name, ra: c.ra, dec: c.dec, constId: c.id });
+              ctx.go('sky');
+            }}
+          >
+            <div className="fig">
+              <ConstFigure c={c} size={80} />
+            </div>
+            <b>{c.name}</b>
+            <span className="muted">{displayName(c)}</span>
+            <span className="muted">{nowAlt > 0 ? `kini ${nowAlt.toFixed(0)}°` : 'belum terbit'}</span>
+            {!owned.has(c.id) && <span className="badge-new">✨</span>}
+          </button>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function MoonIcon({ angle }: { angle: number }) {
+  // angle 0 = new, 180 = full. Draw lit part with an ellipse terminator.
+  const k = Math.cos((angle * Math.PI) / 180); // 1 new → -1 full
+  const waxing = angle < 180;
+  const rx = Math.abs(k) * 30;
+  const litRight = waxing;
+  const d = `M40 10 A30 30 0 0 ${litRight ? 1 : 0} 40 70 A${rx} 30 0 0 ${k > 0 === litRight ? 0 : 1} 40 10`;
+  return (
+    <svg viewBox="0 0 80 80" width="64" height="64" aria-hidden>
+      <circle cx="40" cy="40" r="30" fill="#1d2233" />
+      <path d={d} fill="#f4eed8" />
+    </svg>
+  );
+}
