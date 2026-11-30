@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PLANETS } from '../lib/astro';
+import { DSOS, SHOWERS, dsoCatalog, dsoKind } from '../lib/deepsky';
 import { CONSTELLATIONS, NAMA_ID, STARS } from '../lib/sky';
 import type { SkyObject } from './SkyCanvas';
 
@@ -19,6 +20,16 @@ export default function SearchSheet({ onPick, onClose }: { onPick: (o: Item['obj
         label: c.name,
         sub: `Rasi · ${NAMA_ID[c.id] ?? c.en}`,
         obj: { kind: 'const' as const, name: c.name, ra: c.ra, dec: c.dec, constId: c.id },
+      })),
+      ...DSOS.map((d) => ({
+        label: d.name,
+        sub: `${dsoKind(d)} · ${dsoCatalog(d)}`,
+        obj: { kind: 'dso' as const, name: d.name, ra: d.ra, dec: d.dec, mag: d.mag, refId: d.id },
+      })),
+      ...SHOWERS.map((sh) => ({
+        label: `Hujan meteor ${sh.name}`,
+        sub: `Hujan meteor · puncak ${sh.peak[1]}/${sh.peak[0]}`,
+        obj: { kind: 'shower' as const, name: `Hujan meteor ${sh.name}`, ra: sh.ra, dec: sh.dec, refId: sh.id },
       })),
       ...STARS.filter((s) => s[4])
         .slice(0, 300)
@@ -40,7 +51,7 @@ export default function SearchSheet({ onPick, onClose }: { onPick: (o: Item['obj
         <input
           autoFocus
           className="search-input"
-          placeholder="Cari rasi, planet, bintang…"
+          placeholder="Cari rasi, planet, bintang, galaksi, M31…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />

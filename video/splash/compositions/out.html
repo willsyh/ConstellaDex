@@ -1,0 +1,38 @@
+<template>
+  <style>
+    #out {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    #out-burst {
+      position: absolute;
+      left: 40px;
+      top: 460px;
+      width: 1000px;
+      height: 1000px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #fff1c9 12%, rgba(255, 214, 102, 0.6) 26%, rgba(124, 92, 255, 0.3) 44%, rgba(60, 40, 160, 0) 70%);
+      opacity: 0;
+    }
+    /* ends on the app's own background colour so the app fades in seamlessly */
+    #out-bg {
+      position: absolute;
+      inset: 0;
+      background: #050814;
+      opacity: 0;
+    }
+  </style>
+  <div id="out" data-composition-id="out" data-width="1080" data-height="1920">
+    <div id="out-bg"></div>
+    <div id="out-burst"></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo('#out-burst', { scale: 0.02, opacity: 1 }, { scale: 3.2, opacity: 0, duration: 1.1, ease: 'expo.out' }, 0.3);
+      tl.fromTo('#out-bg', { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power1.out' }, 0.45);
+      window.__timelines['out'] = tl;
+    })();
+  </script>
+</template>

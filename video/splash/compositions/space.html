@@ -1,0 +1,451 @@
+<template>
+  <!-- Renders at this root's data-width x data-height; tools/sync-splash.mjs makes the portrait copy. -->
+  <style>
+    #space {
+      position: absolute;
+      inset: 0;
+      background: #02030a;
+      overflow: hidden;
+    }
+    #space-gl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .space-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 220px;
+      padding: 0 150px;
+      text-align: center;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 400;
+      font-size: 50px;
+      letter-spacing: 0.01em;
+      color: #eef0ff;
+      text-shadow: 0 0 28px rgba(110, 130, 255, 0.55), 0 2px 12px rgba(0, 0, 0, 0.8);
+    }
+    .space-line span {
+      display: inline-block;
+      padding: 18px 60px;
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(2, 3, 10, 0.72) 0%, rgba(2, 3, 10, 0.45) 55%, rgba(2, 3, 10, 0) 75%);
+      opacity: 0;
+    }
+    .space-line em {
+      font-style: normal;
+      white-space: nowrap;
+      color: #ffd666;
+    }
+  </style>
+
+  <div id="space" data-composition-id="space" data-width="1080" data-height="1920">
+    <canvas id="space-gl" width="1920" height="1080"></canvas>
+
+    <div id="space-l1" class="clip space-line" data-start="1.0" data-duration="4.4" data-track-index="1">
+      <span id="space-l1-t">Di langit malam, ada <em>88 rasi bintang</em>.</span>
+    </div>
+    <div id="space-l2" class="clip space-line" data-start="5.8" data-duration="3.9" data-track-index="1">
+      <span id="space-l2-t">Masing-masing menyimpan kisahnya sendiri.</span>
+    </div>
+    <div id="space-l3" class="clip space-line" data-start="10.2" data-duration="2.6" data-track-index="1">
+      <span id="space-l3-t">Ikuti cahayanya&hellip;</span>
+    </div>
+  </div>
+
+  <script src="assets/sky-data.js"></script>
+  <script>
+    (function () {
+      const CV = document.getElementById('space-gl');
+      // Size follows this scene root's data-width/height, so the same scene renders landscape (film) or portrait (splash).
+      const SROOT = CV.closest('[data-composition-id="space"]');
+      CV.width = +SROOT.dataset.width; CV.height = +SROOT.dataset.height;
+      const W = CV.width, H = CV.height, OS = 1.2;
+      const PORTRAIT = H > W; // overscan so the swirl can pull in sky from off-frame
+      const SW = Math.round(W * OS), SH = Math.round(H * OS);
+      const F = 900; // focal length, px
+
+      // ---------- seeded randomness ----------
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rnd = mulberry32(88);
+      const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+      const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+      // ---------- camera path (precomputed, a pure function of t) ----------
+      function speed(t) {
+        if (t < 9) return 520;
+        if (t < 11) return 520 - 320 * smooth(9, 11, t);
+        if (t < 12.5) return 200;
+        return 200 + 3800 * Math.pow(Math.min(t - 12.5, 3.6) / 3.4, 3);
+      }
+      const STEP = 1 / 240, ZC = [0];
+      for (let i = 1; i <= 17 * 240; i++) ZC.push(ZC[i - 1] + speed((i - 0.5) * STEP) * STEP);
+      const camZ = (t) => { const i = clamp(t / STEP, 0, ZC.length - 2); const f = Math.floor(i); return ZC[f] + (ZC[f + 1] - ZC[f]) * (i - f); };
+
+      // ---------- black-hole schedule ----------
+      const bhAlpha = (t) => smooth(9.6, 10.8, t);
+      function bhRs(t) {
+        if (t < 9.6) return 4;
+        if (t < 12.5) return 4 + 80 * smooth(9.6, 12.5, t);
+        const x = clamp((t - 12.5) / 3.4, 0, 1);
+        return 84 * Math.exp(Math.log(2600 / 84) * Math.pow(x, 2.2));
+      }
+      const swirlAt = (t) => Math.pow(clamp((t - 11.3) / 4.6, 0, 1), 2);
+      const fadeAt = (t) => smooth(0, 1.6, t);
+
+      // ---------- constellation layout (real figures from the app's sky.json) ----------
+      const byId = Object.fromEntries(window.SKY_FIGS.map((f) => [f.id, f]));
+      const LAYOUT = [
+        ['Ori', 3000, -430, -40, 430],
+        ['Cyg', 3750, 470, -170, 390],
+        ['Sco', 4500, -400, 170, 430],
+        ['Cas', 5250, 440, 160, 300],
+        ['UMa', 6000, -470, -150, 460],
+        ['Cru', 6750, 400, -60, 230],
+        ['Leo', 7500, -380, 130, 390],
+        ['Lyr', 9000, 620, -330, 300],
+        ['Gem', 9250, -680, -300, 380],
+        ['Sgr', 9500, 640, 330, 420],
+        ['Peg', 9700, -660, 320, 420],
+        ['Tau', 9900, 40, -560, 360],
+      ].map(([id, z, x, y, s]) => ({ fig: byId[id], z, x: PORTRAIT ? x * 0.55 : x, y: PORTRAIT ? y * 1.8 : y, s }));
+
+      // ---------- sprites ----------
+      function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+      const glow = makeCanvas(64, 64);
+      {
+        const g = glow.getContext('2d');
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.12, 'rgba(255,250,235,0.95)');
+        gr.addColorStop(0.3, 'rgba(200,210,255,0.35)');
+        gr.addColorStop(1, 'rgba(120,140,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      }
+      const gold = makeCanvas(64, 64);
+      {
+        const g = gold.getContext('2d');
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.14, 'rgba(255,236,180,0.95)');
+        gr.addColorStop(0.35, 'rgba(255,214,102,0.32)');
+        gr.addColorStop(1, 'rgba(255,170,80,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      }
+      const spike = makeCanvas(256, 8);
+      {
+        const g = spike.getContext('2d');
+        const gr = g.createLinearGradient(0, 0, 256, 0);
+        gr.addColorStop(0, 'rgba(255,240,210,0)');
+        gr.addColorStop(0.5, 'rgba(255,248,230,0.9)');
+        gr.addColorStop(1, 'rgba(255,240,210,0)');
+        g.fillStyle = gr; g.fillRect(0, 3, 256, 2);
+      }
+
+      // ---------- nebula + Milky Way backdrop (built once) ----------
+      const NW = 2800, NH = 1700;
+      const neb = makeCanvas(NW, NH);
+      {
+        const g = neb.getContext('2d');
+        g.fillStyle = '#02030a'; g.fillRect(0, 0, NW, NH);
+        g.globalCompositeOperation = 'lighter';
+        const tints = ['rgba(92,56,200,', 'rgba(40,60,170,', 'rgba(150,60,170,', 'rgba(30,120,150,', 'rgba(110,80,230,'];
+        // a diagonal band, like the Milky Way, made of soft clouds
+        for (let i = 0; i < 70; i++) {
+          const u = rnd();
+          const bx = u * NW, by = NH * 0.78 - u * NH * 0.55 + (rnd() - 0.5) * 380;
+          const rr = 140 + rnd() * 420;
+          const gr = g.createRadialGradient(bx, by, 0, bx, by, rr);
+          const c = tints[Math.floor(rnd() * tints.length)];
+          const a = 0.05 + rnd() * 0.09;
+          gr.addColorStop(0, c + a + ')'); gr.addColorStop(1, c + '0)');
+          g.fillStyle = gr; g.fillRect(bx - rr, by - rr, rr * 2, rr * 2);
+        }
+        // dense dust of faint stars along the band + everywhere
+        for (let i = 0; i < 9000; i++) {
+          const band = rnd() < 0.6;
+          const u = rnd();
+          const x = u * NW;
+          const y = band ? NH * 0.78 - u * NH * 0.55 + (rnd() + rnd() + rnd() - 1.5) * 260 : rnd() * NH;
+          const m = rnd();
+          g.fillStyle = `rgba(${200 + rnd() * 55 | 0},${205 + rnd() * 50 | 0},255,${0.15 + m * m * 0.6})`;
+          const s = m > 0.97 ? 2.2 : m > 0.85 ? 1.5 : 1;
+          g.fillRect(x, y, s, s);
+        }
+        // dark dust lane
+        g.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < 26; i++) {
+          const u = 0.15 + rnd() * 0.7;
+          const bx = u * NW, by = NH * 0.78 - u * NH * 0.55 + (rnd() - 0.5) * 120;
+          const rr = 60 + rnd() * 160;
+          const gr = g.createRadialGradient(bx, by, 0, bx, by, rr);
+          gr.addColorStop(0, 'rgba(2,3,10,0.35)'); gr.addColorStop(1, 'rgba(2,3,10,0)');
+          g.fillStyle = gr; g.fillRect(bx - rr, by - rr, rr * 2, rr * 2);
+        }
+      }
+
+      // ---------- 3D star field ----------
+      const DEPTH = 7000, NSTAR = 2400;
+      const stars = [];
+      for (let i = 0; i < NSTAR; i++) {
+        const m = rnd();
+        stars.push({ x: (rnd() - 0.5) * (PORTRAIT ? 3800 : 6400), y: (rnd() - 0.5) * (PORTRAIT ? 6400 : 3800), z: rnd() * DEPTH, b: 0.25 + m * m * m * 1.6, warm: rnd() < 0.18 });
+      }
+
+      // ---------- 2D scene render ----------
+      const sc = makeCanvas(SW, SH);
+      const g = sc.getContext('2d');
+
+      function drawFigure(L, zc, t) {
+        const d = L.z - zc;
+        if (d < 110 || d > 3900) return;
+        const k = F / d;
+        const alpha = smooth(3900, 3000, d) * smooth(110, 380, d);
+        if (alpha <= 0.002) return;
+        const prog = smooth(0, 1, (3400 - d) / 1300);
+        const cx = L.x * k, cy = L.y * k, S = L.s * k;
+        const P = (p) => [cx + p[0] * S, cy + p[1] * S];
+
+        // lines, drawn progressively along their length
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        for (const line of L.fig.lines) {
+          const pts = line.map(P);
+          let total = 0;
+          for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          let left = total * prog;
+          if (left <= 0) continue;
+          g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length && left > 0; i++) {
+            const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+            const f = Math.min(1, left / seg);
+            g.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f);
+            left -= seg;
+          }
+          const w = clamp(k * 2.2, 1.1, 3.2);
+          g.strokeStyle = `rgba(130,145,255,${0.16 * alpha})`; g.lineWidth = w * 6; g.stroke();
+          g.strokeStyle = `rgba(150,170,255,${0.3 * alpha})`; g.lineWidth = w * 2.6; g.stroke();
+          g.strokeStyle = `rgba(228,234,255,${0.85 * alpha})`; g.lineWidth = w; g.stroke();
+        }
+        // stars of the figure
+        const sizeK = clamp(k * 1.5, 0.55, 2.4);
+        for (const [sx, sy, mag] of L.fig.stars) {
+          const [x, y] = P([sx, sy]);
+          const twinkle = 0.85 + 0.15 * Math.sin(t * 3.1 + sx * 17 + sy * 11);
+          const sz = clamp(6.2 - mag, 1.2, 7.5) * 7 * sizeK * twinkle;
+          g.globalAlpha = alpha;
+          g.drawImage(mag < 1.2 ? gold : glow, x - sz / 2, y - sz / 2, sz, sz);
+          if (mag < 1.6) {
+            const sl = sz * 2.6;
+            g.globalAlpha = alpha * 0.55 * twinkle;
+            g.drawImage(spike, x - sl / 2, y - 4, sl, 8);
+            g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.drawImage(spike, -sl / 2, -4, sl, 8); g.restore();
+          }
+          g.globalAlpha = 1;
+        }
+        // name label
+        const la = alpha * smooth(0.55, 0.95, prog);
+        if (la > 0.01) {
+          const fs = clamp(26 * k * 1.25, 14, 44);
+          g.font = `600 ${fs}px Outfit, sans-serif`;
+          g.letterSpacing = `${fs * 0.32}px`;
+          g.textAlign = 'center';
+          g.fillStyle = `rgba(255,214,102,${la})`;
+          g.shadowColor = 'rgba(255,190,80,0.7)'; g.shadowBlur = 18;
+          g.fillText(L.fig.name.toUpperCase(), cx + fs * 0.16, cy + S * 1.08 + fs * 1.4);
+          g.shadowBlur = 0; g.letterSpacing = '0px';
+        }
+      }
+
+      function drawScene(t) {
+        const zc = camZ(t), v = speed(t);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = '#02030a'; g.fillRect(0, 0, SW, SH);
+        g.translate(SW / 2, SH / 2);
+        g.rotate(-0.05 + 0.012 * t);
+
+        // backdrop, very slow parallax push-in
+        const ns = 1.0 + 0.012 * t + 0.08 * Math.pow(clamp((t - 12.5) / 3.4, 0, 1), 2);
+        const nfit = Math.max(1, SW / NW, SH / NH) * (PORTRAIT ? 1.05 : 1);
+        g.save(); g.scale(ns * nfit, ns * nfit); g.drawImage(neb, -NW / 2, -NH / 2); g.restore();
+
+        g.globalCompositeOperation = 'lighter';
+        // flying stars (streak when the camera speeds up)
+        const streak = clamp((v - 300) / 3000, 0, 1);
+        for (const s of stars) {
+          let zr = (s.z - zc) % DEPTH; if (zr < 0) zr += DEPTH;
+          if (zr < 40) continue;
+          const k = F / zr;
+          const x = s.x * k, y = s.y * k;
+          if (x < -SW / 2 - 40 || x > SW / 2 + 40 || y < -SH / 2 - 40 || y > SH / 2 + 40) continue;
+          const a = smooth(DEPTH, DEPTH * 0.7, zr) * s.b;
+          const sz = clamp(k * 9 * s.b, 1.2, 14);
+          if (streak > 0.02) {
+            const k2 = F / (zr + v * 0.06 * streak + 1);
+            g.strokeStyle = s.warm ? `rgba(255,220,170,${a * 0.8})` : `rgba(200,215,255,${a * 0.8})`;
+            g.lineWidth = clamp(sz * 0.35, 0.8, 4);
+            g.beginPath(); g.moveTo(s.x * k2, s.y * k2); g.lineTo(x, y); g.stroke();
+          }
+          g.globalAlpha = clamp(a, 0, 1);
+          g.drawImage(s.warm ? gold : glow, x - sz / 2, y - sz / 2, sz, sz);
+          g.globalAlpha = 1;
+        }
+        g.globalCompositeOperation = 'source-over';
+        for (const L of LAYOUT) drawFigure(L, zc, t);
+      }
+
+      // ---------- WebGL: swirl, gravitational lensing, accretion disk ----------
+      const cv = CV;
+      const gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false });
+      const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+      const FS = `
+precision highp float;
+uniform sampler2D uScene;
+uniform vec2 uRes;
+uniform float uOS, uRs, uBhA, uSwirl, uTime, uFade, uBlur;
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }
+
+vec3 scene(vec2 p){
+  vec2 uv = p/(uRes*uOS) + .5;
+  float inb = step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+  return texture2D(uScene, clamp(uv,0.,1.)).rgb * inb;
+}
+
+// streaky, rotating gas: angle-dependent warp of tight rings
+float gas(float r, float a, float t){
+  float flow = a + t*1.9/pow(max(r,1.2),1.5);
+  vec2 ang = vec2(cos(flow), sin(flow));
+  float w = fbm(ang*2.2 + vec2(r*0.9, 3.1));
+  float rings = .5 + .5*sin(r*8. + w*16.);
+  float clumps = fbm(ang*6.0 + vec2(r*3.1, -r*1.7));
+  return mix(.5, 1., rings) * (.35 + 1.1*clumps*clumps*1.6);
+}
+
+void main(){
+  vec2 p = gl_FragCoord.xy - .5*uRes;
+  float Rs = max(uRs, .001);
+  float r = length(p), th = atan(p.y, p.x);
+
+  // swirl + infall: sample the sky from further out and further around
+  float ang = uSwirl*(0.8 + 6.0*Rs/(r + .8*Rs + 60.));
+  float rsrc = r*(1. + .8*uSwirl);
+  // lensing: thin-lens point mass, r' = r - E^2/r (negative = mirrored inner image)
+  float E = 2.0*Rs*uBhA;
+  float lr = rsrc - E*E/max(rsrc, 1.);
+  vec2 dir = vec2(cos(th - ang), sin(th - ang));
+  vec3 col = vec3(0.);
+  float jit = hash(gl_FragCoord.xy);
+  for(int i=0;i<16;i++){ float k=(float(i)+jit)/16.; col += scene(dir*lr*(1. + uBlur*.22*k)); }
+  col /= 16.;
+
+  // --- black hole ---
+  vec2 q = p/Rs; float qr = length(q);
+  float shadow = smoothstep(1.02, .96, qr);
+  col *= 1. - shadow*uBhA;
+
+  // accretion disk, seen almost edge-on and tilted a little
+  float c = cos(.16), s = sin(.16);
+  vec2 dq = vec2(c*q.x - s*q.y, s*q.x + c*q.y);
+  vec2 dp = vec2(dq.x, dq.y/.19);
+  float dr = length(dp), da = atan(dp.y, dp.x);
+  float band = smoothstep(1.45, 2.0, dr)*smoothstep(5.6, 2.4, dr);
+  float far = step(0., dp.y);                // far half sits behind the hole
+  band *= mix(1., 1. - shadow, far);
+  float dopp = 1. + .75*(-dp.x/max(dr,.01));  // approaching side is brighter
+  float heat = smoothstep(5.6, 1.6, dr);
+  vec3 hot = mix(vec3(.55,.32,1.), vec3(1.,.62,.26), smoothstep(.15,.6,heat));
+  hot = mix(hot, vec3(1.,.95,.8), smoothstep(.7,1.,heat));
+  vec3 disk = hot * band * gas(dr, da, uTime) * dopp * 1.25;
+
+  // lensed image of the disk's far side, wrapped over and under the shadow
+  float arcR = qr;
+  float arc = smoothstep(1.02, 1.12, arcR)*smoothstep(1.85, 1.22, arcR);
+  float top = .45 + .55*smoothstep(-.4, .9, q.y/max(qr,.01));
+  vec3 arcCol = mix(vec3(1.,.68,.3), vec3(1.,.93,.78), smoothstep(1.6,1.1,arcR));
+  vec3 lensed = arcCol * arc * top * gas(arcR*1.7, atan(q.y,q.x), uTime*.7) * .95;
+  lensed *= 1. - step(0., -dp.y)*smoothstep(.3, 0., abs(dp.y)/4.)*band; // tucked under the front disk
+
+  float ring = exp(-pow((qr - 1.035)/.022, 2.)) * 1.3;
+  float halo = exp(-max(qr - 1., 0.)*1.1) * .22;
+
+  vec3 bh = disk + lensed + vec3(1.,.9,.75)*ring + vec3(.45,.3,1.)*halo*(1.-shadow);
+  col += bh * uBhA;
+
+  // grade: soft roll-off, gentle vignette, fade
+  col = 1. - exp(-col*1.35);
+  float vig = 1. - .38*pow(length(p/uRes)*1.25, 2.2);
+  gl_FragColor = vec4(col*vig*uFade, 1.);
+}`;
+      function sh(type, src) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog); gl.useProgram(prog);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const aLoc = gl.getAttribLocation(prog, 'a');
+      gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const U = (n) => gl.getUniformLocation(prog, n);
+      const u = { res: U('uRes'), os: U('uOS'), rs: U('uRs'), a: U('uBhA'), sw: U('uSwirl'), time: U('uTime'), fade: U('uFade'), blur: U('uBlur') };
+      gl.uniform1i(U('uScene'), 0);
+      gl.viewport(0, 0, W, H);
+
+      function renderAt(t) {
+        drawScene(t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc);
+        const sw = swirlAt(t);
+        gl.uniform2f(u.res, W, H);
+        gl.uniform1f(u.os, OS);
+        gl.uniform1f(u.rs, bhRs(t));
+        gl.uniform1f(u.a, bhAlpha(t));
+        gl.uniform1f(u.sw, sw);
+        gl.uniform1f(u.time, t + 2.5 * sw * sw);
+        gl.uniform1f(u.fade, fadeAt(t));
+        gl.uniform1f(u.blur, sw);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady.space = document.fonts.load('600 32px Outfit').then(() => renderAt(0));
+      window.addEventListener('hf-seek', (e) => renderAt(e.detail.time));
+      renderAt(0);
+
+      // ---------- captions ----------
+      const tl = gsap.timeline({ paused: true });
+      const lineIn = (id, at, out) => {
+        tl.fromTo(id, { opacity: 0, y: 18, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.9, ease: 'power3.out' }, at);
+        tl.to(id, { opacity: 0, y: -10, filter: 'blur(8px)', duration: 0.7, ease: 'power2.in' }, out);
+      };
+      lineIn('#space-l1-t', 1.1, 4.6);
+      lineIn('#space-l2-t', 5.9, 9.0);
+      lineIn('#space-l3-t', 10.3, 12.1);
+      window.__timelines['space'] = tl;
+    })();
+  </script>
+</template>

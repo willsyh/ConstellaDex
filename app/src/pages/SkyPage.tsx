@@ -1,10 +1,63 @@
 import { useEffect, useState } from 'react';
+import {
+  Camera,
+  CircleCheck,
+  CircleMinus,
+  Crosshair,
+  Eye,
+  Galaxy,
+  Layers,
+  LocateFixed,
+  MapPin,
+  Orbit,
+  Search,
+  Spline,
+  Type,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import type { AppCtx } from '../App';
 import SearchSheet from '../components/SearchSheet';
+import { Meteor } from '../components/icons';
 import SkyCanvas, { type AimInfo, type SkyObject } from '../components/SkyCanvas';
-import { fmtTime, lstDeg, riseSet, PLANETS, type Loc } from '../lib/astro';
+import { fmtDate, fmtTime, lstDeg, riseSet, PLANETS, type Loc } from '../lib/astro';
 import { useDeviceBasis } from '../lib/orientation';
+import { DSO_BY_ID, SHOWER_BY_ID, dsoCatalog, dsoKind, showerStatus } from '../lib/deepsky';
 import { CONST_BY_ID, NAMA_ID, altOf, azOf, eqToEnu } from '../lib/sky';
+
+export interface SkyLayers {
+  lines: boolean;
+  labels: boolean;
+  solar: boolean;
+  dso: boolean;
+  meteors: boolean;
+}
+const DEFAULT_LAYERS: SkyLayers = { lines: true, labels: true, solar: true, dso: false, meteors: true };
+
+const LAYER_INFO: { key: keyof SkyLayers; icon: LucideIcon | typeof Meteor; label: string; desc: string }[] = [
+  { key: 'lines', icon: Spline, label: 'Garis rasi', desc: 'Pola penghubung bintang tiap rasi' },
+  { key: 'labels', icon: Type, label: 'Nama', desc: 'Nama rasi, bintang terang & objek' },
+  { key: 'solar', icon: Orbit, label: 'Tata Surya', desc: 'Matahari, Bulan, planet & garis ekliptika' },
+  { key: 'dso', icon: Galaxy, label: 'Objek langit dalam', desc: 'Galaksi, nebula & gugus bintang (Messier)' },
+  { key: 'meteors', icon: Meteor, label: 'Hujan meteor', desc: 'Titik radian hujan meteor yang sedang aktif' },
+];
+
+function useLayers() {
+  const [layers, setLayers] = useState<SkyLayers>(() => {
+    try {
+      return { ...DEFAULT_LAYERS, ...JSON.parse(localStorage.getItem('layers') ?? '{}') };
+    } catch {
+      return DEFAULT_LAYERS;
+    }
+  });
+  const toggle = (k: keyof SkyLayers) =>
+    setLayers((l) => {
+      const n = { ...l, [k]: !l[k] };
+      localStorage.setItem('layers', JSON.stringify(n));
+      return n;
+    });
+  return [layers, toggle] as const;
+}
 
 const azName = (az: number) =>
   ['Utara', 'Timur Laut', 'Timur', 'Tenggara', 'Selatan', 'Barat Daya', 'Barat', 'Barat Laut'][Math.round(az / 45) % 8];
@@ -21,8 +74,8 @@ export default function SkyPage({
   const ar = useDeviceBasis();
   const [sel, setSel] = useState<SkyObject | null>(null);
   const [search, setSearch] = useState(false);
-  const [lines, setLines] = useState(true);
-  const [labels, setLabels] = useState(true);
+  const [layers, toggleLayer] = useLayers();
+  const [layersOpen, setLayersOpen] = useState(false);
   const [aim, setAim] = useState<AimInfo | null>(null);
   const [locOpen, setLocOpen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
@@ -45,8 +98,11 @@ export default function SkyPage({
         view={ctx.view}
         timeOffset={ctx.timeOffset}
         arBasis={ar.basis}
-        showLines={lines}
-        showLabels={labels}
+        showLines={layers.lines}
+        showLabels={layers.labels}
+        showSolar={layers.solar}
+        showDso={layers.dso}
+        showMeteors={layers.meteors}
         highlight={sel?.constId ?? aim?.c.id ?? null}
         target={ctx.target}
         onSelect={setSel}
@@ -55,14 +111,14 @@ export default function SkyPage({
 
       <header className="topbar">
         <button className="chip" onClick={() => setLocOpen(true)}>
-          📍 {ctx.loc.name}
+          <MapPin /> {ctx.loc.name}
         </button>
         <div className="clock">
           <b>{now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</b>
           <span>{now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
         </div>
         <button className="icon-btn" onClick={() => setSearch(true)} aria-label="Cari">
-          🔍
+          <Search />
         </button>
       </header>
 
@@ -74,14 +130,16 @@ export default function SkyPage({
         >
           {ar.status === 'waiting' ? '…' : 'AR'}
         </button>
-        <button className={lines ? 'on' : ''} onClick={() => setLines(!lines)} title="Garis rasi">
-          ✦
-        </button>
-        <button className={labels ? 'on' : ''} onClick={() => setLabels(!labels)} title="Label">
-          Aa
+        <button
+          className={layersOpen ? 'on' : ''}
+          onClick={() => setLayersOpen(true)}
+          title="Lapisan langit"
+          aria-label="Lapisan langit"
+        >
+          <Layers />
         </button>
         <button className={night ? 'on red' : ''} onClick={() => setNight(!night)} title="Mode malam (merah)">
-          ◐
+          <Eye />
         </button>
       </div>
       {(ar.status === 'unsupported' || ar.status === 'denied') && (
@@ -111,9 +169,11 @@ export default function SkyPage({
       )}
       {!sel && ctx.target && (
         <div className="target-pill">
-          🎯 {ctx.target.name}
+          <Crosshair /> {ctx.target.name}
           <button onClick={() => pointTo(ctx.target!)}>Tuju</button>
-          <button onClick={() => ctx.setTarget(null)}>✕</button>
+          <button onClick={() => ctx.setTarget(null)} aria-label="Hapus target">
+            <X />
+          </button>
         </div>
       )}
 
@@ -130,6 +190,7 @@ export default function SkyPage({
           }}
         />
       )}
+      {layersOpen && <LayersSheet layers={layers} onToggle={toggleLayer} onClose={() => setLayersOpen(false)} />}
       {locOpen && (
         <LocationSheet
           loc={ctx.loc}
@@ -167,21 +228,29 @@ function InfoCard({
   const rs = body ? riseSet(body as never, now, loc) : null;
   const c = o.constId ? CONST_BY_ID[o.constId] : null;
   const owned = c && ctx.captures.some((x) => x.constId === c.id);
-  const kind = {
-    star: 'Bintang',
-    planet: 'Planet',
-    moon: 'Satelit alami',
-    sun: 'Bintang induk',
-    const: 'Rasi bintang',
-  }[o.kind];
+  const dso = o.kind === 'dso' && o.refId ? DSO_BY_ID[o.refId] : null;
+  const shower = o.kind === 'shower' && o.refId ? SHOWER_BY_ID[o.refId] : null;
+  const sw = shower ? showerStatus(shower, now) : null;
+  const kind = dso
+    ? dsoKind(dso)
+    : {
+        star: 'Bintang',
+        planet: 'Planet',
+        moon: 'Satelit alami',
+        sun: 'Bintang induk',
+        const: 'Rasi bintang',
+        dso: 'Objek langit dalam',
+        shower: 'Hujan meteor',
+      }[o.kind];
+  const sub = c ? c.en : dso ? dsoCatalog(dso) : shower ? `radian · ${shower.id}` : '';
   return (
     <div className="info-card">
-      <button className="close" onClick={onClose}>
-        ✕
+      <button className="close" onClick={onClose} aria-label="Tutup">
+        <X />
       </button>
       <small>
         {kind}
-        {c ? ` · ${c.en}` : ''}
+        {sub ? ` · ${sub}` : ''}
       </small>
       <h2>
         {o.name}
@@ -202,6 +271,30 @@ function InfoCard({
             Mag <b>{o.mag.toFixed(1)}</b>
           </span>
         )}
+        {dso && (
+          <span>
+            Ukuran <b>{dso.size >= 60 ? `${(dso.size / 60).toFixed(1)}°` : `${dso.size.toFixed(0)}′`}</b>
+          </span>
+        )}
+        {shower && sw && (
+          <>
+            <span>
+              Puncak <b>{fmtDate(sw.peak)}</b>
+            </span>
+            <span>
+              Aktif{' '}
+              <b>
+                {fmtDate(sw.start)} – {fmtDate(sw.end)}
+              </b>
+            </span>
+            <span>
+              ZHR <b>{shower.zhr}</b>
+            </span>
+            <span>
+              Kecepatan <b>{shower.speed} km/s</b>
+            </span>
+          </>
+        )}
         {rs && (
           <span>
             Terbit <b>{fmtTime(rs.rise)}</b>
@@ -213,10 +306,28 @@ function InfoCard({
           </span>
         )}
       </div>
-      <p className="hint">{alt > 0 ? '✅ Sedang di atas horizon' : '⛔ Sedang di bawah horizon'}</p>
+      <p className="hint">
+        {alt > 0 ? (
+          <>
+            <CircleCheck /> {shower ? 'Radian' : 'Sedang'} di atas horizon
+          </>
+        ) : (
+          <>
+            <CircleMinus /> {shower ? 'Radian' : 'Sedang'} di bawah horizon
+          </>
+        )}
+      </p>
+      {shower && sw && (
+        <p className="hint">
+          {sw.active
+            ? `Sedang aktif — perkiraan ~${sw.rate} meteor/jam di langit gelap. `
+            : `Belum aktif — mulai ${fmtDate(sw.start)}. `}
+          Induk: {shower.parent}. Paling ramai setelah tengah malam, saat radian tinggi.
+        </p>
+      )}
       <div className="row">
         <button onClick={onPoint}>Tuju</button>
-        <button onClick={() => ctx.setTarget(o)}>🎯 Jadikan target</button>
+        <button onClick={() => ctx.setTarget(o)}><Crosshair /> Jadikan target</button>
         {c && (
           <button
             className="primary"
@@ -225,9 +336,46 @@ function InfoCard({
               ctx.go('capture');
             }}
           >
-            {owned ? '📸 Potret lagi' : '📸 Potret & koleksi'}
+            <Camera /> {owned ? 'Potret lagi' : 'Potret & koleksi'}
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+function LayersSheet({
+  layers,
+  onToggle,
+  onClose,
+}: {
+  layers: SkyLayers;
+  onToggle: (k: keyof SkyLayers) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>Lapisan langit</h3>
+        <ul className="layer-list">
+          {LAYER_INFO.map(({ key, icon: Icon, label, desc }) => (
+            <li key={key}>
+              <button
+                role="switch"
+                aria-checked={layers[key]}
+                className={layers[key] ? 'on' : ''}
+                onClick={() => onToggle(key)}
+              >
+                <Icon className="layer-icon" />
+                <span className="grow">
+                  <b>{label}</b>
+                  <span className="muted">{desc}</span>
+                </span>
+                <span className="switch" />
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -267,7 +415,7 @@ function LocationSheet({ loc, onSave, onClose }: { loc: Loc; onSave: (l: Loc) =>
             );
           }}
         >
-          📡 Gunakan GPS
+          <LocateFixed /> Gunakan GPS
         </button>
         {msg && <p className="hint">{msg}</p>}
         <div className="preset-grid">

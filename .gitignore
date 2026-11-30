@@ -1,5 +1,17 @@
-# Konfigurasi asisten AI / editor lokal — bukan bagian dari proyek
+# Konfigurasi / instruksi asisten AI — bukan bagian dari proyek
 .claude/
+CLAUDE.md
+AGENTS.md
+
+# Hasil build APK — jangan ikut ke repo
+download/
+*.apk
+
+# Cache/render artifact generator video — bukan source
+.hyperframes/
+.thumbnails/
+__pycache__/
+*.pyc
 
 # File sistem
 .DS_Store

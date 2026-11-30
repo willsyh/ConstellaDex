@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
+import { ArrowDown, ArrowUp, MapPin, Sparkles, Sunset } from 'lucide-react';
 import * as A from 'astronomy-engine';
 import type { AppCtx } from '../App';
 import ConstFigure from '../components/ConstFigure';
 import { PLANETS, fmtDate, fmtTime, lstDeg, moonInfo, nightWindow, riseSet, solarSystem } from '../lib/astro';
+import { DSOS, dsoKind, showersAround } from '../lib/deepsky';
 import { CONSTELLATIONS, altOf, displayName, eqToEnu } from '../lib/sky';
+import { Meteor } from '../components/icons';
 
 export default function TonightPage({ ctx }: { ctx: AppCtx }) {
   const { loc } = ctx;
@@ -39,7 +42,15 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
     }))
       .filter((x) => x.alt > 30)
       .sort((a, b) => a.c.rank - b.c.rank || b.alt - a.alt);
-    return { now, night, sun, moon, moonRs, planets, best };
+    const maxAltOf = (ra: number, dec: number) =>
+      Math.max(...samples.map((t) => altOf(eqToEnu(ra, dec, lstDeg(t, loc.lon), loc.lat))));
+    // Showpieces for binoculars / small telescopes: bright and well up during the night.
+    const dsos = DSOS.filter((d) => d.mag <= 6.5)
+      .map((d) => ({ d, alt: maxAltOf(d.ra, d.dec) }))
+      .filter((x) => x.alt > 30)
+      .sort((a, b) => a.d.mag - b.d.mag);
+    const showers = showersAround(now);
+    return { now, night, sun, moon, moonRs, planets, best, dsos, showers };
   }, [ctx.timeOffset, loc]);
 
   const owned = new Set(ctx.captures.map((c) => c.constId));
@@ -51,13 +62,15 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
     <div className="scroll-page">
       <h1>Malam Ini</h1>
       <p className="muted">
-        📍 {loc.name} · {data.now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}
+        <MapPin /> {loc.name} · {data.now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}
       </p>
 
       <section className="cards-2">
         <div className="card">
           <small>Matahari</small>
-          <div className="big">🌅 {fmtTime(data.sun.set)}</div>
+          <div className="big">
+            <Sunset /> {fmtTime(data.sun.set)}
+          </div>
           <p className="muted">Terbenam · terbit {fmtTime(data.sun.rise)}</p>
           <p className="muted">
             Gelap total {fmtTime(data.night.dusk)} – {fmtTime(data.night.dawn)}
@@ -85,7 +98,7 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
         </div>
         <p className="muted">
           {score > 70
-            ? 'Sangat baik untuk berburu rasi redup 🌌'
+            ? 'Sangat baik untuk berburu rasi redup'
             : score > 40
               ? 'Cukup — rasi terang tetap mudah dilihat'
               : 'Bulan terang — fokus ke rasi & planet terang'}
@@ -108,15 +121,71 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
             <span className="muted">mag {p.mag.toFixed(1)}</span>
             <span className="grow" />
             <span className="muted">
-              ↑{fmtTime(p.rs.rise)} ↓{fmtTime(p.rs.set)}
+              <ArrowUp />
+              {fmtTime(p.rs.rise)} <ArrowDown />
+              {fmtTime(p.rs.set)}
             </span>
             <span className={`tag ${p.maxAlt > 15 ? 'ok' : ''}`}>{p.maxAlt > 15 ? 'Terlihat' : 'Rendah'}</span>
           </button>
         ))}
       </section>
 
+      <h2>Hujan meteor</h2>
+      <section className="list">
+        {[...data.showers.active, ...data.showers.upcoming.slice(0, data.showers.active.length ? 2 : 3)].map(
+          ({ s, st }) => (
+            <button
+              key={s.id}
+              className="list-row"
+              onClick={() => {
+                ctx.setTarget({ kind: 'shower', name: `Hujan meteor ${s.name}`, ra: s.ra, dec: s.dec, refId: s.id });
+                ctx.go('sky');
+              }}
+            >
+              <Meteor className={st.active ? 'accent' : 'muted'} />
+              <span className="grow">
+                <b>{s.name}</b>
+                <br />
+                <span className="muted">
+                  Puncak {fmtDate(st.peak)} · ZHR {s.zhr}
+                </span>
+              </span>
+              {st.active ? (
+                <span className="tag ok">Aktif · ~{st.rate}/jam</span>
+              ) : (
+                <span className="tag">Mulai {fmtDate(st.start)}</span>
+              )}
+            </button>
+          ),
+        )}
+      </section>
+
+      <h2>Objek langit dalam</h2>
+      <p className="muted">Galaksi, nebula & gugus terang yang tinggi malam ini — paling bagus dengan binokuler.</p>
+      <section className="list">
+        {data.dsos.slice(0, 8).map(({ d, alt }) => (
+          <button
+            key={d.id}
+            className="list-row"
+            onClick={() => {
+              ctx.setTarget({ kind: 'dso', name: d.name, ra: d.ra, dec: d.dec, mag: d.mag, refId: d.id });
+              ctx.go('sky');
+            }}
+          >
+            <span className="grow">
+              <b>{d.name}</b>
+              <br />
+              <span className="muted">
+                {dsoKind(d)} · {d.id} · mag {d.mag.toFixed(1)}
+              </span>
+            </span>
+            <span className="tag ok">maks {alt.toFixed(0)}°</span>
+          </button>
+        ))}
+      </section>
+
       <h2>Rasi terbaik malam ini</h2>
-      <p className="muted">Rasi yang naik lebih dari 30° malam ini. Yang belum kamu koleksi ditandai ✨.</p>
+      <p className="muted">Rasi yang naik lebih dari 30° malam ini. Yang belum kamu koleksi ditandai <Sparkles className="accent" />.</p>
       <section className="const-grid">
         {data.best.slice(0, 24).map(({ c, nowAlt }) => (
           <button
@@ -133,7 +202,7 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
             <b>{c.name}</b>
             <span className="muted">{displayName(c)}</span>
             <span className="muted">{nowAlt > 0 ? `kini ${nowAlt.toFixed(0)}°` : 'belum terbit'}</span>
-            {!owned.has(c.id) && <span className="badge-new">✨</span>}
+            {!owned.has(c.id) && <Sparkles className="badge-new" />}
           </button>
         ))}
       </section>

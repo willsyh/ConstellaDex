@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Camera, Crosshair, Monitor, Smartphone } from 'lucide-react';
 import type { AppCtx } from '../App';
 import ConstFigure from '../components/ConstFigure';
 import { evaluate } from '../lib/achievements';
@@ -54,7 +55,7 @@ export default function CollectionPage({ ctx }: { ctx: AppCtx }) {
       <section className="ach-list">
         {achievements.map((a) => (
           <div key={a.id} className={`ach ${a.done ? 'done' : ''}`}>
-            <span className="ach-icon">{a.icon}</span>
+            <a.icon className="ach-icon" />
             <div className="grow">
               <b>{a.title}</b>
               <span className="muted">{a.desc}</span>
@@ -152,7 +153,22 @@ function Detail({ c, caps, ctx, onClose }: { c: Constellation; caps: Capture[]; 
               <figcaption>
                 {new Date(x.takenAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
                 <br />
-                {x.source === 'camera' ? (x.mode === 'ar' ? '📱 AR' : '📷 Kamera') : '🖥️ Simulasi'} · tinggi{' '}
+                {x.source === 'camera' ? (
+                  x.mode === 'ar' ? (
+                    <>
+                      <Smartphone /> AR
+                    </>
+                  ) : (
+                    <>
+                      <Camera /> Kamera
+                    </>
+                  )
+                ) : (
+                  <>
+                    <Monitor /> Simulasi
+                  </>
+                )}{' '}
+                · tinggi{' '}
                 {x.altitude.toFixed(0)}°
                 <button
                   className="link"
@@ -178,7 +194,7 @@ function Detail({ c, caps, ctx, onClose }: { c: Constellation; caps: Capture[]; 
               ctx.go('sky');
             }}
           >
-            🎯 Cari di langit
+            <Crosshair /> Cari di langit
           </button>
         </div>
       </div>

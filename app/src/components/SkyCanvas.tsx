@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import { lstDeg, solarSystem, sunAltitude, type BodyPos, type Loc } from '../lib/astro';
+import { DSOS, SHOWERS, dsoClass, showerStatus, type DsoClass, type Shower } from '../lib/deepsky';
 import {
   CONSTELLATIONS,
   STARS,
@@ -23,12 +24,14 @@ export interface View {
 }
 
 export interface SkyObject {
-  kind: 'star' | 'planet' | 'moon' | 'sun' | 'const';
+  kind: 'star' | 'planet' | 'moon' | 'sun' | 'const' | 'dso' | 'shower';
   name: string;
   ra: number;
   dec: number;
   mag?: number;
   constId?: string;
+  /** DSO or meteor-shower id, for kind 'dso' / 'shower' */
+  refId?: string;
 }
 
 export interface AimInfo {
@@ -46,6 +49,12 @@ interface Props {
   reticle?: boolean;
   showLines?: boolean;
   showLabels?: boolean;
+  /** Sun, Moon, planets and the ecliptic (default on) */
+  showSolar?: boolean;
+  /** Deep-sky objects: galaxies, clusters, nebulae (default off) */
+  showDso?: boolean;
+  /** Radiants of active meteor showers, with occasional animated meteors (default off) */
+  showMeteors?: boolean;
   highlight?: string | null;
   target?: SkyObject | null;
   onSelect?: (o: SkyObject | null) => void;
@@ -63,6 +72,35 @@ const CARDINALS: [string, number][] = [
   ['B', 270],
   ['BL', 315],
 ];
+const DSO_COLOR: Record<DsoClass, string> = {
+  galaxy: '#ff9fd0',
+  globular: '#ffd27a',
+  open: '#9fe6ff',
+  nebula: '#8ef0b5',
+  planetary: '#8ef0b5',
+  other: '#c9b8ff',
+};
+const METEOR_COLOR = '#ffb27a';
+const OBLIQUITY = 23.44 * (Math.PI / 180);
+// Ecliptic as RA/Dec, sampled every 2°.
+const ECLIPTIC = Array.from({ length: 181 }, (_, i) => {
+  const l = (i * 2 * Math.PI) / 180;
+  const ra = (Math.atan2(Math.sin(l) * Math.cos(OBLIQUITY), Math.cos(l)) * 180) / Math.PI;
+  return [(ra + 360) % 360, (Math.asin(Math.sin(OBLIQUITY) * Math.sin(l)) * 180) / Math.PI] as const;
+});
+
+interface Meteor {
+  shower: Shower;
+  t0: number;
+  /** direction of travel away from the radiant, radians */
+  dirAng: number;
+  /** start distance from the radiant and trail length, degrees */
+  d0: number;
+  len: number;
+  /** lifetime, ms */
+  dur: number;
+}
+
 const norm = (v: Vec3): Vec3 => {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -86,7 +124,14 @@ export default function SkyCanvas(props: Props) {
     if (props.canvasRef) props.canvasRef.current = canvas;
     const ctx = canvas.getContext('2d')!;
     let raf = 0;
-    let solar: { t: number; list: BodyPos[]; sunAlt: number } = { t: 0, list: [], sunAlt: -90 };
+    let solar: { t: number; list: BodyPos[]; sunAlt: number; showers: { s: Shower; rate: number }[] } = {
+      t: 0,
+      list: [],
+      sunAlt: -90,
+      showers: [],
+    };
+    const meteors: Meteor[] = [];
+    let nextMeteor = 0;
     let lastAim = 0;
 
     const frame = () => {
@@ -103,7 +148,12 @@ export default function SkyCanvas(props: Props) {
 
       const now = new Date(Date.now() + P.timeOffset);
       if (Math.abs(now.getTime() - solar.t) > 20_000) {
-        solar = { t: now.getTime(), list: solarSystem(now, P.loc), sunAlt: sunAltitude(now, P.loc) };
+        solar = {
+          t: now.getTime(),
+          list: solarSystem(now, P.loc),
+          sunAlt: sunAltitude(now, P.loc),
+          showers: SHOWERS.map((s) => ({ s, rate: showerStatus(s, now).rate })).filter((x) => x.rate > 0),
+        };
       }
       const lst = lstDeg(now, P.loc.lon);
       const lat = P.loc.lat;
@@ -186,6 +236,21 @@ export default function SkyCanvas(props: Props) {
         }
       }
 
+      // Ecliptic (part of the solar-system layer).
+      const showSolar = P.showSolar !== false;
+      if (showSolar) {
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = `rgba(255,200,120,${0.3 * starFade + 0.1})`;
+        ctx.lineWidth = 1;
+        polyline(
+          ctx,
+          pr,
+          ECLIPTIC.map(([ra, dec]) => enu(ra, dec)),
+        );
+        ctx.restore();
+      }
+
       // Stars.
       const magLimit = Math.min(5.8, 3.6 + (120 - fov) / 30) - (P.transparent ? 0.8 : 0);
       for (const s of STARS) {
@@ -236,8 +301,117 @@ export default function SkyCanvas(props: Props) {
         }
       }
 
+      // Deep-sky objects.
+      if (P.showDso) {
+        const pxPerDeg = (pr.scale * Math.PI) / 180;
+        const dsoLimit = fov < 45 ? 99 : fov < 75 ? 8.5 : 7;
+        ctx.lineWidth = 1.3;
+        for (const d of DSOS) {
+          if (d.mag > dsoLimit) continue;
+          const v = enu(d.ra, d.dec);
+          const xy = pr.project(v);
+          if (!xy || xy[0] < -40 || xy[1] < -40 || xy[0] > W + 40 || xy[1] > H + 40) continue;
+          const cls = dsoClass(d.type);
+          const r = Math.max(5, Math.min(48, (d.size / 120) * pxPerDeg));
+          const hi = P.target?.kind === 'dso' && P.target.refId === d.id;
+          ctx.globalAlpha = (v[2] < 0 ? 0.35 : 0.9) * Math.max(0.35, starFade);
+          ctx.strokeStyle = hi ? '#7cf3c4' : DSO_COLOR[cls];
+          drawDso(ctx, cls, xy[0], xy[1], r);
+          if (P.showLabels !== false && (fov < 70 || d.mag < 5)) {
+            // Wide view: short Messier number; zoomed in (or non-Messier): the name.
+            const messier = /^M\d+$/.test(d.id);
+            ctx.fillStyle = DSO_COLOR[cls];
+            ctx.font = '10px system-ui';
+            ctx.textAlign = 'left';
+            ctx.fillText(fov < 40 || !messier ? d.name : d.id, xy[0] + r + 3, xy[1] + 3);
+          }
+          out.push({
+            x: xy[0],
+            y: xy[1],
+            r: Math.max(16, r),
+            o: { kind: 'dso', name: d.name, ra: d.ra, dec: d.dec, mag: d.mag, refId: d.id },
+          });
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Meteor-shower radiants + animated meteors.
+      if (P.showMeteors) {
+        const t = performance.now();
+        const visible = solar.showers.filter(({ s }) => altOf(enu(s.ra, s.dec)) > -15);
+        // Busier showers spawn more often (exaggerated so something actually happens on screen).
+        if (t > nextMeteor && visible.length && day < 0.6) {
+          const weight = (x: { rate: number }) => Math.sqrt(x.rate + 1);
+          const total = visible.reduce((a, x) => a + weight(x), 0);
+          let pick = Math.random() * total;
+          const src = visible.find((x) => (pick -= weight(x)) <= 0) ?? visible[0];
+          meteors.push({
+            shower: src.s,
+            t0: t,
+            dirAng: Math.random() * Math.PI * 2,
+            d0: 4 + Math.random() * 25,
+            len: 8 + Math.random() * 14,
+            dur: 500 + Math.random() * 500,
+          });
+          nextMeteor = t + (-Math.log(1 - Math.random()) * 14000) / Math.sqrt(total);
+        }
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          const k = (t - m.t0) / m.dur;
+          if (k > 1) {
+            meteors.splice(i, 1);
+            continue;
+          }
+          const rad0 = enu(m.shower.ra, m.shower.dec),
+            north = enu(m.shower.ra, m.shower.dec + 1);
+          const hv = offsetFrom(rad0, north, m.dirAng, m.d0 + m.len * k);
+          const tv = offsetFrom(rad0, north, m.dirAng, m.d0 + m.len * Math.max(0, k - 0.45));
+          if (hv[2] < 0) continue;
+          const a = pr.project(tv),
+            b = pr.project(hv);
+          if (!a || !b) continue;
+          const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+          g.addColorStop(0, 'rgba(255,240,220,0)');
+          g.addColorStop(1, `rgba(255,245,230,${0.95 * Math.sin(Math.PI * k)})`);
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.stroke();
+        }
+        for (const { s, rate } of solar.showers) {
+          const v = enu(s.ra, s.dec);
+          const xy = pr.project(v);
+          if (!xy) continue;
+          ctx.globalAlpha = v[2] < 0 ? 0.4 : 1;
+          ctx.strokeStyle = METEOR_COLOR;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(xy[0], xy[1], 5, 0, Math.PI * 2);
+          for (let i = 0; i < 8; i++) {
+            const an = (i * Math.PI) / 4;
+            ctx.moveTo(xy[0] + Math.cos(an) * 9, xy[1] + Math.sin(an) * 9);
+            ctx.lineTo(xy[0] + Math.cos(an) * 16, xy[1] + Math.sin(an) * 16);
+          }
+          ctx.stroke();
+          ctx.fillStyle = METEOR_COLOR;
+          ctx.font = '600 11px system-ui';
+          // Below the symbol: planets/DSO labels sit to the right, so this keeps them apart.
+          ctx.textAlign = 'center';
+          ctx.fillText(`${s.name} · ~${rate}/jam`, xy[0], xy[1] + 30);
+          ctx.globalAlpha = 1;
+          out.push({
+            x: xy[0],
+            y: xy[1],
+            r: 22,
+            o: { kind: 'shower', name: `Hujan meteor ${s.name}`, ra: s.ra, dec: s.dec, refId: s.id },
+          });
+        }
+      } else meteors.length = 0;
+
       // Sun, Moon, planets.
-      for (const b of solar.list) {
+      for (const b of showSolar ? solar.list : []) {
         const xy = pr.project(enu(b.ra, b.dec));
         if (!xy) continue;
         const r = b.kind === 'planet' ? 4 : 11 * Math.sqrt(60 / fov) + 6;
@@ -444,4 +618,63 @@ function mix(a: string, b: string, t: number) {
   const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
   const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
   return `rgb(${pa.map((x, i) => Math.round(x + (pb[i] - x) * t)).join(',')})`;
+}
+
+/** Symbol per DSO class, in the style of printed star charts. */
+function drawDso(ctx: CanvasRenderingContext2D, cls: DsoClass, x: number, y: number, r: number) {
+  ctx.beginPath();
+  switch (cls) {
+    case 'galaxy':
+      ctx.ellipse(x, y, r, r * 0.5, -Math.PI / 6, 0, Math.PI * 2);
+      break;
+    case 'globular':
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.moveTo(x - r, y);
+      ctx.lineTo(x + r, y);
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x, y + r);
+      break;
+    case 'open':
+      ctx.save();
+      ctx.setLineDash([2.5, 2.5]);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    case 'nebula':
+      ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.35);
+      break;
+    case 'planetary':
+      ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        ctx.moveTo(x + dx * r * 0.6, y + dy * r * 0.6);
+        ctx.lineTo(x + dx * r * 1.1, y + dy * r * 1.1);
+      }
+      break;
+    default:
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+  }
+  ctx.stroke();
+}
+
+/**
+ * The point `deg` degrees from unit vector `c`, heading at angle `ang` measured from
+ * the direction of the nearby point `toward`.
+ */
+function offsetFrom(c: Vec3, toward: Vec3, ang: number, deg: number): Vec3 {
+  const k = dot(toward, c);
+  const a = norm([toward[0] - c[0] * k, toward[1] - c[1] * k, toward[2] - c[2] * k]);
+  const b = cross(c, a);
+  const d = [0, 1, 2].map((i) => Math.cos(ang) * a[i] + Math.sin(ang) * b[i]);
+  const t = (deg * Math.PI) / 180;
+  return [0, 1, 2].map((i) => Math.cos(t) * c[i] + Math.sin(t) * d[i]) as Vec3;
 }

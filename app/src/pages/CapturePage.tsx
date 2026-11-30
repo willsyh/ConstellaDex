@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Camera, Monitor, Smartphone, Sparkles, Sun } from 'lucide-react';
 import type { AppCtx } from '../App';
 import ConstFigure from '../components/ConstFigure';
 import SkyCanvas, { type AimInfo } from '../components/SkyCanvas';
@@ -125,18 +126,39 @@ export default function CapturePage({ ctx }: { ctx: AppCtx }) {
 
       <header className="topbar">
         <span className="chip">
-          {live ? (mode === 'ar' ? '📱 Kamera + AR' : '📷 Kamera (geser manual)') : '🖥️ Mode simulasi'}
+          {live ? (
+            mode === 'ar' ? (
+              <>
+                <Smartphone /> Kamera + AR
+              </>
+            ) : (
+              <>
+                <Camera /> Kamera (geser manual)
+              </>
+            )
+          ) : (
+            <>
+              <Monitor /> Mode simulasi
+            </>
+          )}
         </span>
         {cam !== 'on' && (
           <button className="chip primary" onClick={start}>
-            {cam === 'starting' ? 'Membuka…' : '📷 Buka kamera'}
+            {cam === 'starting' ? (
+              'Membuka…'
+            ) : (
+              <>
+                <Camera /> Buka kamera
+              </>
+            )}
           </button>
         )}
       </header>
       {cam === 'error' && (
         <div className="toast">Kamera tidak bisa dibuka ({camErr}). Kamu tetap bisa berlatih di mode simulasi.</div>
       )}
-      {live && daylight && <div className="toast">☀️ Langit masih terang — bintang belum terlihat jelas.</div>}
+      {live && daylight && <div className="toast">
+          <Sun /> Langit masih terang — bintang belum terlihat jelas.</div>}
 
       <div className="aim-label">
         {aim ? (
@@ -169,7 +191,15 @@ export default function CapturePage({ ctx }: { ctx: AppCtx }) {
         <div className="sheet-backdrop" onClick={() => setResult(null)}>
           <div className="sheet result" onClick={(e) => e.stopPropagation()}>
             <img src={result.url} alt={result.c.name} />
-            <h2>{result.isNew ? '✨ Rasi baru terkoleksi!' : '📸 Foto ditambahkan'}</h2>
+            <h2>{result.isNew ? (
+                <>
+                  <Sparkles /> Rasi baru terkoleksi!
+                </>
+              ) : (
+                <>
+                  <Camera /> Foto ditambahkan
+                </>
+              )}</h2>
             <div className="result-head">
               <div className="fig small">
                 <ConstFigure c={result.c} size={60} color="#ffd666" />
@@ -184,7 +214,7 @@ export default function CapturePage({ ctx }: { ctx: AppCtx }) {
             </div>
             {result.unlocked.map((a) => (
               <div key={a.id} className="unlock">
-                {a.icon} <b>Pencapaian terbuka:</b> {a.title}
+                <a.icon className="accent" /> <b>Pencapaian terbuka:</b> {a.title}
               </div>
             ))}
             <div className="row">

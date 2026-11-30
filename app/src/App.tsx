@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, MoonStar, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
 import type { SkyObject, View } from './components/SkyCanvas';
 import { solarSystem, type Loc } from './lib/astro';
 import { listCaptures, type Capture } from './lib/db';
@@ -6,6 +7,7 @@ import SkyPage from './pages/SkyPage';
 import TonightPage from './pages/TonightPage';
 import CapturePage from './pages/CapturePage';
 import CollectionPage from './pages/CollectionPage';
+import IntroSplash from './components/IntroSplash';
 
 export type Tab = 'sky' | 'tonight' | 'capture' | 'collection';
 export type PickTarget = SkyObject | { planet: string; name: string };
@@ -40,6 +42,12 @@ export default function App() {
   const [target, setTargetState] = useState<SkyObject | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [night, setNight] = useState(() => localStorage.getItem('night') === '1');
+  // The intro film plays only the first time the app is opened.
+  const [intro, setIntro] = useState(() => localStorage.getItem('introSeen') !== '1');
+  const endIntro = useCallback(() => {
+    localStorage.setItem('introSeen', '1');
+    setIntro(false);
+  }, []);
   const view = useRef<View>({ az: 180, alt: 35, fov: 90 });
 
   const setLoc = useCallback((l: Loc) => {
@@ -93,28 +101,32 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${night ? 'night' : ''}`}>
-      <main className="page">
-        {tab === 'sky' && <SkyPage ctx={ctx} night={night} setNight={setNight} />}
-        {tab === 'tonight' && <TonightPage ctx={ctx} />}
-        {tab === 'capture' && <CapturePage ctx={ctx} />}
-        {tab === 'collection' && <CollectionPage ctx={ctx} />}
-      </main>
-      <nav className="tabbar">
-        {(
-          [
-            ['sky', '🌌', 'Langit'],
-            ['tonight', '🌙', 'Malam Ini'],
-            ['capture', '📸', 'Potret'],
-            ['collection', '🏆', 'Koleksi'],
-          ] as [Tab, string, string][]
-        ).map(([id, icon, label]) => (
-          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
-            <span className="ico">{icon}</span>
-            {label}
-          </button>
-        ))}
-      </nav>
-    </div>
+    <>
+      <div className={`app ${night ? 'night' : ''}`}>
+        <main className="page">
+          {tab === 'sky' && <SkyPage ctx={ctx} night={night} setNight={setNight} />}
+          {tab === 'tonight' && <TonightPage ctx={ctx} />}
+          {tab === 'capture' && <CapturePage ctx={ctx} />}
+          {tab === 'collection' && <CollectionPage ctx={ctx} />}
+        </main>
+        <nav className="tabbar">
+          {(
+            [
+              ['sky', Sparkles, 'Langit'],
+              ['tonight', MoonStar, 'Malam Ini'],
+              ['capture', Camera, 'Potret'],
+              ['collection', Trophy, 'Koleksi'],
+            ] as [Tab, LucideIcon, string][]
+          ).map(([id, Icon, label]) => (
+            <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+              <Icon className="ico" />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {/* Outside .app so night mode's red filter doesn't tint the film */}
+      {intro && <IntroSplash onDone={endIntro} />}
+    </>
   );
 }

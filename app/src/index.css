@@ -107,14 +107,60 @@ h2 {
   color: var(--muted);
 }
 .tabbar button .ico {
-  font-size: 21px;
-  filter: grayscale(0.7);
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
 }
 .tabbar button.active {
   color: var(--accent);
 }
 .tabbar button.active .ico {
-  filter: none;
+  stroke-width: 2.25;
+}
+
+/* ---------- Intro film ---------- */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #050814;
+  transition: opacity 0.6s ease;
+}
+.intro.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.intro video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.intro-skip,
+.intro-sound {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 16px);
+  background: rgba(5, 8, 20, 0.45);
+  border-color: rgba(230, 235, 255, 0.25);
+  backdrop-filter: blur(6px);
+}
+.intro-skip {
+  right: 16px;
+  border-radius: 999px;
+  padding: 8px 18px;
+}
+.intro-sound {
+  left: 16px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.intro-sound .ico {
+  width: 20px;
+  height: 20px;
 }
 
 /* ---------- Sky ---------- */
@@ -523,8 +569,12 @@ h2 {
 }
 .badge-new {
   position: absolute;
-  top: 6px;
+  top: 8px;
   right: 8px;
+  color: var(--accent);
+}
+.accent {
+  color: var(--accent);
 }
 .progress-hero {
   display: flex;
@@ -571,15 +621,20 @@ h2 {
   flex-direction: column;
 }
 .ach-icon {
-  font-size: 26px;
-  filter: grayscale(1) opacity(0.45);
+  width: 26px;
+  height: 26px;
+  flex: none;
+  stroke-width: 1.75;
+  color: var(--muted);
+  opacity: 0.6;
 }
 .ach.done {
   border-color: rgba(255, 214, 102, 0.55);
   background: linear-gradient(90deg, rgba(255, 214, 102, 0.12), var(--panel));
 }
 .ach.done .ach-icon {
-  filter: none;
+  color: var(--accent);
+  opacity: 1;
 }
 .seg {
   display: flex;
@@ -733,3 +788,82 @@ button.link {
 .brand img { width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 4px 18px rgba(124, 92, 255, 0.45); }
 .brand small { color: var(--accent2); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
 .brand h1 { margin: 0; }
+
+/* ---------- Icons (lucide) ---------- */
+svg.lucide {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.2em;
+}
+.icon-btn svg.lucide,
+.side-tools svg.lucide {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+/* ---------- Sky layers sheet ---------- */
+.layer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layer-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.layer-list .grow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.layer-list .muted {
+  font-size: 12px;
+}
+.layer-list svg.layer-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
+.layer-list button.on svg.layer-icon {
+  color: var(--accent);
+}
+.switch {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: #2a3354;
+  position: relative;
+  transition: background 0.15s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #cfd6ee;
+  transition: transform 0.15s;
+}
+.layer-list button.on .switch {
+  background: var(--accent);
+}
+.layer-list button.on .switch::after {
+  transform: translateX(16px);
+  background: #1a1405;
+}
