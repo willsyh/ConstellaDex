@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { ArrowDown, ArrowUp, MapPin, Sparkles, Sunset } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, CalendarDays, MapPin, Sparkles, Sunset } from 'lucide-react';
 import * as A from 'astronomy-engine';
 import type { AppCtx } from '../App';
 import ConstFigure from '../components/ConstFigure';
@@ -7,8 +7,36 @@ import { PLANETS, fmtDate, fmtTime, lstDeg, moonInfo, nightWindow, riseSet, sola
 import { DSOS, dsoKind, showersAround } from '../lib/deepsky';
 import { CONSTELLATIONS, altOf, displayName, eqToEnu } from '../lib/sky';
 import { Meteor } from '../components/icons';
+import CalendarView, { EventCard } from '../components/CalendarView';
+import { upcomingEvents } from '../lib/events';
 
 export default function TonightPage({ ctx }: { ctx: AppCtx }) {
+  const [view, setView] = useState<'tonight' | 'calendar'>('tonight');
+  const switcher = (
+    <div className="seg page-switch" role="tablist">
+      <button role="tab" aria-selected={view === 'tonight'} className={view === 'tonight' ? 'on' : ''} onClick={() => setView('tonight')}>
+        Malam Ini
+      </button>
+      <button role="tab" aria-selected={view === 'calendar'} className={view === 'calendar' ? 'on' : ''} onClick={() => setView('calendar')}>
+        <CalendarDays /> Kalender
+      </button>
+    </div>
+  );
+  if (view === 'calendar')
+    return (
+      <div className="scroll-page">
+        {switcher}
+        <h1>Kalender Langit</h1>
+        <p className="muted">
+          <MapPin /> {ctx.loc.name} · fase Bulan, gerhana, hujan meteor, planet & konjungsi
+        </p>
+        <CalendarView ctx={ctx} />
+      </div>
+    );
+  return <TonightView ctx={ctx} switcher={switcher} onCalendar={() => setView('calendar')} />;
+}
+
+function TonightView({ ctx, switcher, onCalendar }: { ctx: AppCtx; switcher: React.ReactNode; onCalendar: () => void }) {
   const { loc } = ctx;
   const data = useMemo(() => {
     const now = new Date(Date.now() + ctx.timeOffset);
@@ -50,7 +78,8 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
       .filter((x) => x.alt > 30)
       .sort((a, b) => a.d.mag - b.d.mag);
     const showers = showersAround(now);
-    return { now, night, sun, moon, moonRs, planets, best, dsos, showers };
+    const upcoming = upcomingEvents(now, loc, 3);
+    return { now, night, sun, moon, moonRs, planets, best, dsos, showers, upcoming };
   }, [ctx.timeOffset, loc]);
 
   const owned = new Set(ctx.captures.map((c) => c.constId));
@@ -60,6 +89,7 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="scroll-page">
+      {switcher}
       <h1>Malam Ini</h1>
       <p className="muted">
         <MapPin /> {loc.name} · {data.now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}
@@ -103,6 +133,18 @@ export default function TonightPage({ ctx }: { ctx: AppCtx }) {
               ? 'Cukup — rasi terang tetap mudah dilihat'
               : 'Bulan terang — fokus ke rasi & planet terang'}
         </p>
+      </section>
+
+      <div className="section-head">
+        <h2>Event mendatang</h2>
+        <button className="link-btn" onClick={onCalendar}>
+          <CalendarDays /> Lihat kalender
+        </button>
+      </div>
+      <section className="list">
+        {data.upcoming.map((e) => (
+          <EventCard key={e.id} e={e} ctx={ctx} compact />
+        ))}
       </section>
 
       <h2>Planet</h2>

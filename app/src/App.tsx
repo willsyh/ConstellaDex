@@ -21,7 +21,8 @@ export interface AppCtx {
   timeOffset: number;
   setTimeOffset: (n: number) => void;
   target: SkyObject | null;
-  setTarget: (o: PickTarget | null) => void;
+  /** Planets/Moon/Sun are resolved to their position at `at` (default: the sky's current time). */
+  setTarget: (o: PickTarget | null, at?: Date) => void;
   view: React.MutableRefObject<View>;
   captures: Capture[];
   refreshCaptures: () => Promise<Capture[]>;
@@ -97,9 +98,9 @@ export default function App() {
   }, [night]);
 
   const setTarget = useCallback(
-    (o: PickTarget | null) => {
+    (o: PickTarget | null, at?: Date) => {
       if (o && 'planet' in o) {
-        const b = solarSystem(new Date(Date.now() + timeOffset), loc).find((x) => x.id === o.planet);
+        const b = solarSystem(at ?? new Date(Date.now() + timeOffset), loc).find((x) => x.id === o.planet);
         setTargetState(b ? { kind: b.kind, name: b.nama, ra: b.ra, dec: b.dec, mag: b.mag } : null);
       } else setTargetState(o);
     },

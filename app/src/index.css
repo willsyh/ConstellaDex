@@ -1384,3 +1384,186 @@ button.link.onboard-back {
     opacity: 0;
   }
 }
+
+/* ---------- Tonight / Calendar switch ---------- */
+.page-switch {
+  margin-bottom: 14px;
+}
+.page-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--accent2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- Sky calendar ---------- */
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cal-head h2 {
+  margin: 0;
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+}
+.cal-head .icon-btn {
+  display: grid;
+  place-content: center;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+}
+.cal-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 99px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+}
+.cal-wd {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+.cal-day {
+  aspect-ratio: 1;
+  padding: 4px 0 0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  background: var(--panel);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day.today {
+  border-color: var(--accent2);
+  color: var(--accent2);
+  font-weight: 700;
+}
+.cal-day.sel {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1405;
+  font-weight: 700;
+}
+.cal-day .dots {
+  display: flex;
+  gap: 3px;
+  min-height: 6px;
+}
+.cal-day .dots i,
+.cal-legend i,
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.cal-day.sel .dots i {
+  box-shadow: 0 0 0 1px rgba(26, 20, 5, 0.6);
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cal-dot {
+  width: 9px;
+  height: 9px;
+}
+
+.event-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ev);
+}
+.event-card svg.event-icon {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--ev);
+}
+.event-card .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.event-card small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.event-card b {
+  font-size: 15px;
+}
+.event-card p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cdd4f0;
+}
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.event-card.compact .event-actions {
+  margin-top: 4px;
+}
+.event-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 99px;
+}
+.cal-row b {
+  font-size: 14px;
+}
