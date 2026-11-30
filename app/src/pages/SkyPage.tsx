@@ -9,6 +9,7 @@ import {
   Eye,
   Galaxy,
   Layers,
+  Maximize2,
   LocateFixed,
   MapPin,
   Orbit,
@@ -175,6 +176,19 @@ export default function SkyPage({
   }, []);
   const now = new Date(clock + ctx.timeOffset);
 
+  // Immersive mode hides every control. The first few times, say how to get them back.
+  const [hint, setHint] = useState(false);
+  const toggleImmersive = () => {
+    const on = !ctx.immersive;
+    ctx.setImmersive(on);
+    const seen = Number(localStorage.getItem('immersiveHint') ?? 0);
+    if (on && seen < 3) {
+      localStorage.setItem('immersiveHint', String(seen + 1));
+      setHint(true);
+      window.setTimeout(() => setHint(false), 2600);
+    } else setHint(false);
+  };
+
   const pointTo = (o: SkyObject) => {
     const v = eqToEnu(o.ra, o.dec, lstDeg(now, ctx.loc.lon), ctx.loc.lat);
     ctx.view.current.az = azOf(v);
@@ -195,7 +209,12 @@ export default function SkyPage({
         showMeteors={layers.meteors}
         highlight={sel?.constId ?? aim?.c.id ?? null}
         target={ctx.target}
-        onSelect={setSel}
+        onSelect={(o) => {
+          // Tap on an object: show it. Tap on empty sky: close the card, or else toggle the controls.
+          if (o) setSel(o);
+          else if (sel) setSel(null);
+          else toggleImmersive();
+        }}
         onAim={setAim}
         onView={layers.hud ? setViewInfo : undefined}
         centerMark={layers.hud}
@@ -235,7 +254,15 @@ export default function SkyPage({
         <button className={night ? 'on red' : ''} onClick={() => setNight(!night)} title="Mode malam (merah)">
           <Eye />
         </button>
+        <button onClick={toggleImmersive} title="Layar penuh" aria-label="Layar penuh">
+          <Maximize2 />
+        </button>
       </div>
+      {hint && (
+        <div className="immersive-hint" role="status">
+          Ketuk langit untuk menampilkan kontrol
+        </div>
+      )}
       {(ar.status === 'unsupported' || ar.status === 'denied') && (
         <div className="toast" onClick={ar.stop}>
           Sensor arah tidak tersedia di perangkat ini — geser layar untuk menjelajah.

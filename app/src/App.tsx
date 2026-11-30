@@ -26,6 +26,9 @@ export interface AppCtx {
   refreshCaptures: () => Promise<Capture[]>;
   go: (t: Tab) => void;
   /** Gallery entry shown in the detail view (null = grid) */
+  /** Sky tab only: all controls hidden so the sky fills the screen */
+  immersive: boolean;
+  setImmersive: (b: boolean) => void;
   galleryId: string | null;
   /** Open a gallery entry (switching to the Galeri tab), or close it with null */
   openGallery: (id: string | null) => void;
@@ -57,13 +60,19 @@ export default function App() {
   }, []);
   const view = useRef<View>({ az: 180, alt: 35, fov: 90 });
   const [galleryId, setGalleryId] = useState<string | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  // Every tab switch goes through here so the sky's immersive mode never carries over.
+  const go = useCallback((t: Tab) => {
+    setImmersive(false);
+    setTab(t);
+  }, []);
   const openGallery = useCallback((id: string | null) => {
     setGalleryId(id);
     if (id) {
       markGalleryRead(id);
-      setTab('gallery');
+      go('gallery');
     }
-  }, []);
+  }, [go]);
 
   const setLoc = useCallback((l: Loc) => {
     setLocState(l);
@@ -112,14 +121,16 @@ export default function App() {
     view,
     captures,
     refreshCaptures,
-    go: setTab,
+    go,
     galleryId,
     openGallery,
+    immersive,
+    setImmersive,
   };
 
   return (
     <>
-      <div className={`app ${night ? 'night' : ''}`}>
+      <div className={`app ${night ? 'night' : ''} ${tab === 'sky' ? 'sky-mode' : ''} ${tab === 'sky' && immersive ? 'immersive' : ''}`}>
         <main className="page">
           {tab === 'sky' && <SkyPage ctx={ctx} night={night} setNight={setNight} />}
           {tab === 'tonight' && <TonightPage ctx={ctx} />}
@@ -137,7 +148,11 @@ export default function App() {
               ['collection', Trophy, 'Koleksi'],
             ] as [Tab, LucideIcon, string][]
           ).map(([id, Icon, label]) => (
-            <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+            <button
+              key={id}
+              className={tab === id ? 'active' : ''}
+              onClick={() => go(id)}
+            >
               <Icon className="ico" />
               {label}
             </button>

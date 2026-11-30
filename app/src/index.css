@@ -74,6 +74,7 @@ h2 {
 }
 
 .app {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1149,4 +1150,111 @@ svg.lucide {
 .coords dd {
   margin: 0;
   font-weight: 600;
+}
+
+/* ---------- Sky tab: see-through dock + immersive mode ---------- */
+/* On the sky the tab bar floats over the canvas, so the sky runs edge to edge.
+   --dock is the space it takes; overlays sit above it, and drop down when it hides. */
+.app.sky-mode {
+  --dock: calc(var(--tab-h) + env(safe-area-inset-bottom));
+}
+.app.sky-mode.immersive {
+  --dock: 0px;
+}
+.tabbar {
+  transition:
+    transform 0.35s ease,
+    opacity 0.35s ease,
+    background 0.35s ease;
+}
+.app.sky-mode .tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  height: var(--dock);
+  /* A fade rather than a slab or a blur: no hard edge, and stars behind stay crisp. */
+  background: linear-gradient(to top, rgba(3, 5, 14, 0.78) 0%, rgba(3, 5, 14, 0.45) 55%, rgba(3, 5, 14, 0) 100%);
+  border-top: 0;
+}
+.app.sky-mode .tabbar button {
+  color: rgba(200, 210, 240, 0.72);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.app.sky-mode .tabbar button.active {
+  color: var(--accent);
+}
+.app.sky-mode .tabbar .ico {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+.app.sky-mode.immersive .tabbar {
+  height: calc(var(--tab-h) + env(safe-area-inset-bottom));
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app.sky-mode .time-bar {
+  bottom: calc(12px + var(--dock));
+}
+.app.sky-mode .target-pill,
+.app.sky-mode .info-card {
+  bottom: calc(72px + var(--dock));
+}
+.app.sky-mode.immersive .info-card {
+  bottom: 16px;
+}
+.sky-page .topbar,
+.sky-page .side-tools,
+.sky-page .sky-hud,
+.sky-page .time-bar,
+.sky-page .target-pill,
+.sky-page .info-card {
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease,
+    bottom 0.35s ease;
+}
+.app.immersive .sky-page :is(.topbar, .side-tools, .sky-hud, .time-bar, .target-pill, .toast),
+.app.immersive .sky-page :is(.topbar, .side-tools, .time-bar, .target-pill) * {
+  opacity: 0;
+  pointer-events: none;
+}
+.app.immersive .sky-page .topbar {
+  transform: translateY(-14px);
+}
+.app.immersive .sky-page .side-tools {
+  transform: translateX(14px);
+}
+.app.immersive .sky-page .time-bar,
+.app.immersive .sky-page .target-pill {
+  transform: translateY(14px);
+}
+.immersive-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgba(5, 8, 20, 0.6);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: #cdd4f0;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hint-fade 2.6s ease forwards;
+}
+@keyframes hint-fade {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
