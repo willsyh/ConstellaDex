@@ -10,7 +10,6 @@ import {
   Galaxy,
   Layers,
   Maximize2,
-  LocateFixed,
   MapPin,
   Orbit,
   Search,
@@ -21,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { AppCtx } from '../App';
 import SearchSheet from '../components/SearchSheet';
+import { GpsButton, ManualLocation } from '../components/LocationPicker';
 import { Meteor } from '../components/icons';
 import SkyCanvas, { type AimInfo, type SkyObject, type ViewInfo } from '../components/SkyCanvas';
 import { fmtDate, fmtTime, lstDeg, riseSet, PLANETS, type Loc } from '../lib/astro';
@@ -511,60 +511,15 @@ function LayersSheet({
 }
 
 function LocationSheet({ loc, onSave, onClose }: { loc: Loc; onSave: (l: Loc) => void; onClose: () => void }) {
-  const [lat, setLat] = useState(String(loc.lat));
-  const [lon, setLon] = useState(String(loc.lon));
-  const [name, setName] = useState(loc.name);
-  const [msg, setMsg] = useState('');
-  const presets: Loc[] = [
-    { name: 'Jakarta', lat: -6.2, lon: 106.82 },
-    { name: 'Bandung (Bosscha)', lat: -6.825, lon: 107.616 },
-    { name: 'Yogyakarta', lat: -7.8, lon: 110.36 },
-    { name: 'Surabaya', lat: -7.25, lon: 112.75 },
-    { name: 'Medan', lat: 3.59, lon: 98.67 },
-    { name: 'Makassar', lat: -5.14, lon: 119.42 },
-    { name: 'Kupang (Timau)', lat: -9.6, lon: 123.95 },
-    { name: 'Jayapura', lat: -2.53, lon: 140.72 },
-  ];
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <h3>Lokasi pengamatan</h3>
-        <button
-          className="primary wide"
-          onClick={() => {
-            setMsg('Mencari lokasi…');
-            navigator.geolocation?.getCurrentPosition(
-              (p) =>
-                onSave({
-                  lat: +p.coords.latitude.toFixed(3),
-                  lon: +p.coords.longitude.toFixed(3),
-                  name: 'Lokasi saya',
-                }),
-              (e) => setMsg('Gagal: ' + e.message),
-            );
-          }}
-        >
-          <LocateFixed /> Gunakan GPS
-        </button>
-        {msg && <p className="hint">{msg}</p>}
-        <div className="preset-grid">
-          {presets.map((p) => (
-            <button key={p.name} onClick={() => onSave(p)}>
-              {p.name}
-            </button>
-          ))}
-        </div>
-        <div className="form-row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama" />
-          <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="Lintang" inputMode="decimal" />
-          <input value={lon} onChange={(e) => setLon(e.target.value)} placeholder="Bujur" inputMode="decimal" />
-        </div>
-        <button
-          className="wide"
-          onClick={() => !isNaN(+lat) && !isNaN(+lon) && onSave({ name: name || 'Kustom', lat: +lat, lon: +lon })}
-        >
-          Simpan
-        </button>
+        <p className="muted">
+          Sekarang: <b>{loc.name}</b> ({loc.lat.toFixed(2)}°, {loc.lon.toFixed(2)}°)
+        </p>
+        <GpsButton onFound={onSave} />
+        <ManualLocation initial={loc} onSave={onSave} />
       </div>
     </div>
   );

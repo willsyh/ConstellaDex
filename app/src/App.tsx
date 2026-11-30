@@ -10,6 +10,7 @@ import CollectionPage from './pages/CollectionPage';
 import GalleryPage from './pages/GalleryPage';
 import { markGalleryRead } from './lib/gallery';
 import IntroSplash from './components/IntroSplash';
+import LocationOnboarding from './components/LocationOnboarding';
 
 export type Tab = 'sky' | 'tonight' | 'capture' | 'gallery' | 'collection';
 export type PickTarget = SkyObject | { planet: string; name: string };
@@ -47,6 +48,8 @@ function loadLoc(): Loc {
 export default function App() {
   const [tab, setTab] = useState<Tab>('sky');
   const [loc, setLocState] = useState<Loc>(loadLoc);
+  // First launch: no saved location yet, so ask for one (after the intro) before showing the sky.
+  const [needLoc, setNeedLoc] = useState(() => !localStorage.getItem('loc'));
   const [timeOffset, setTimeOffset] = useState(0);
   const [target, setTargetState] = useState<SkyObject | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
@@ -87,15 +90,7 @@ export default function App() {
 
   useEffect(() => {
     void refreshCaptures();
-    // First launch: try to use the device's real location.
-    if (!localStorage.getItem('loc') && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (p) => setLoc({ lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'Lokasi saya' }),
-        () => setLoc(DEFAULT_LOC),
-        { timeout: 8000 },
-      );
-    }
-  }, [refreshCaptures, setLoc]);
+  }, [refreshCaptures]);
 
   useEffect(() => {
     localStorage.setItem('night', night ? '1' : '0');
@@ -161,6 +156,14 @@ export default function App() {
       </div>
       {/* Outside .app so night mode's red filter doesn't tint the film */}
       {intro && <IntroSplash short={introShort} onDone={endIntro} />}
+      {!intro && needLoc && (
+        <LocationOnboarding
+          onDone={(l) => {
+            setLoc(l);
+            setNeedLoc(false);
+          }}
+        />
+      )}
     </>
   );
 }
