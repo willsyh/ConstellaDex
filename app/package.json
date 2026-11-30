@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "sky": "node scripts/build-sky.mjs",
     "dev:phone": "vite --mode phone",
-    "icons": "node scripts/build-icons.mjs"
+    "icons": "node scripts/build-icons.mjs",
+    "gallery": "node scripts/build-gallery.mjs"
   },
   "dependencies": {
     "@capacitor/cli": "^8.6.3",

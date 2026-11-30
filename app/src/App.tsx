@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, MoonStar, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
+import { Camera, Images, MoonStar, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
 import type { SkyObject, View } from './components/SkyCanvas';
 import { solarSystem, type Loc } from './lib/astro';
 import { listCaptures, type Capture } from './lib/db';
@@ -7,9 +7,10 @@ import SkyPage from './pages/SkyPage';
 import TonightPage from './pages/TonightPage';
 import CapturePage from './pages/CapturePage';
 import CollectionPage from './pages/CollectionPage';
+import GalleryPage from './pages/GalleryPage';
 import IntroSplash from './components/IntroSplash';
 
-export type Tab = 'sky' | 'tonight' | 'capture' | 'collection';
+export type Tab = 'sky' | 'tonight' | 'capture' | 'gallery' | 'collection';
 export type PickTarget = SkyObject | { planet: string; name: string };
 
 export interface AppCtx {
@@ -23,6 +24,10 @@ export interface AppCtx {
   captures: Capture[];
   refreshCaptures: () => Promise<Capture[]>;
   go: (t: Tab) => void;
+  /** Gallery entry shown in the detail view (null = grid) */
+  galleryId: string | null;
+  /** Open a gallery entry (switching to the Galeri tab), or close it with null */
+  openGallery: (id: string | null) => void;
 }
 
 const DEFAULT_LOC: Loc = { lat: -6.2, lon: 106.82, name: 'Jakarta' };
@@ -50,6 +55,11 @@ export default function App() {
     setIntro(false);
   }, []);
   const view = useRef<View>({ az: 180, alt: 35, fov: 90 });
+  const [galleryId, setGalleryId] = useState<string | null>(null);
+  const openGallery = useCallback((id: string | null) => {
+    setGalleryId(id);
+    if (id) setTab('gallery');
+  }, []);
 
   const setLoc = useCallback((l: Loc) => {
     setLocState(l);
@@ -99,6 +109,8 @@ export default function App() {
     captures,
     refreshCaptures,
     go: setTab,
+    galleryId,
+    openGallery,
   };
 
   return (
@@ -108,6 +120,7 @@ export default function App() {
           {tab === 'sky' && <SkyPage ctx={ctx} night={night} setNight={setNight} />}
           {tab === 'tonight' && <TonightPage ctx={ctx} />}
           {tab === 'capture' && <CapturePage ctx={ctx} />}
+          {tab === 'gallery' && <GalleryPage ctx={ctx} />}
           {tab === 'collection' && <CollectionPage ctx={ctx} />}
         </main>
         <nav className="tabbar">
@@ -116,6 +129,7 @@ export default function App() {
               ['sky', Sparkles, 'Langit'],
               ['tonight', MoonStar, 'Malam Ini'],
               ['capture', Camera, 'Potret'],
+              ['gallery', Images, 'Galeri'],
               ['collection', Trophy, 'Koleksi'],
             ] as [Tab, LucideIcon, string][]
           ).map(([id, Icon, label]) => (

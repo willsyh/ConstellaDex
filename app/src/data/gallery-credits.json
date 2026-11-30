@@ -1,0 +1,127 @@
+{
+ "sun": {
+  "author": "NASA/SDO (AIA)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg"
+ },
+ "moon": {
+  "author": "NASA/GSFC/Arizona State University",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Moon_nearside_LRO_5000.jpg"
+ },
+ "mercury": {
+  "author": "NASA/Johns Hopkins University Applied Physics Laboratory/Arizona State University/Carnegie Institution of Washington",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Mercury_in_true_color.jpg"
+ },
+ "venus": {
+  "author": "NASA or Ricardo Nunes",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Venus-real_color.jpg"
+ },
+ "mars": {
+  "author": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Mars_23_aug_2003_hubble.jpg"
+ },
+ "jupiter": {
+  "author": "NASA, ESA, and A. Simon (Goddard Space Flight Center)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Jupiter_and_its_shrunken_Great_Red_Spot.jpg"
+ },
+ "saturn": {
+  "author": "NASA / JPL / Space Science Institute",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Saturn_during_Equinox.jpg"
+ },
+ "uranus": {
+  "author": "NASA/JPL-Caltech",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Uranus2.jpg"
+ },
+ "neptune": {
+  "author": "NASA / JPL / Voyager-ISS / Aster Cowart",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Neptune_-_Voyager_2_(29347980845)_flatten_crop.jpg"
+ },
+ "m42": {
+  "author": "NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg"
+ },
+ "m1": {
+  "author": "NASA, ESA, J. Hester and A. Loll (Arizona State University)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Crab_Nebula.jpg"
+ },
+ "m16": {
+  "author": "NASA, Jeff Hester, and Paul Scowen (Arizona State University)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Eagle_nebula_pillars.jpg"
+ },
+ "m57": {
+  "author": "The Hubble Heritage Team (AURA/STScI/NASA)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:M57_The_Ring_Nebula.JPG"
+ },
+ "m8": {
+  "author": "ESO/S. Guisard",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Lagoon_Nebula_(ESO).jpg"
+ },
+ "carina": {
+  "author": "ESO",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Carina_Nebula_by_ESO.jpg"
+ },
+ "m31": {
+  "author": "Boris Štromar",
+  "license": "CC BY 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:M31bobo.jpg"
+ },
+ "m51": {
+  "author": "NASA and European Space Agency",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg"
+ },
+ "m104": {
+  "author": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:M104_ngc4594_sombrero_galaxy_hi-res.jpg"
+ },
+ "lmc": {
+  "author": "NASA/Ames Research Center",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Large.mc.arp.750pix.jpg"
+ },
+ "milkyway": {
+  "author": "ESO/S. Brunier",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:ESO_-_Milky_Way.jpg"
+ },
+ "m45": {
+  "author": "NASA, ESA, AURA/Caltech, Palomar Observatory",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Pleiades_large.jpg"
+ },
+ "omegacen": {
+  "author": "ESO",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Omega_Centauri_by_ESO.jpg"
+ },
+ "m13": {
+  "author": "NASA, STScI, WikiSky",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Messier_13_Hubble_WikiSky.jpg"
+ },
+ "betelgeuse": {
+  "author": "ALMA (ESO/NAOJ/NRAO)/E. O’Gorman/P. Kervella",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Betelgeuse_captured_by_ALMA.jpg"
+ },
+ "sirius": {
+  "author": "NASA, ESA, H. Bond (STScI), and M. Barstow (University of Leicester)",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Sirius_A_and_B_Hubble_photo.jpg"
+ }
+}

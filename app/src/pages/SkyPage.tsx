@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Camera,
   CircleCheck,
   CircleMinus,
@@ -22,6 +23,7 @@ import { Meteor } from '../components/icons';
 import SkyCanvas, { type AimInfo, type SkyObject } from '../components/SkyCanvas';
 import { fmtDate, fmtTime, lstDeg, riseSet, PLANETS, type Loc } from '../lib/astro';
 import { useDeviceBasis } from '../lib/orientation';
+import { galleryFor } from '../lib/gallery';
 import { DSO_BY_ID, SHOWER_BY_ID, dsoCatalog, dsoKind, showerStatus } from '../lib/deepsky';
 import { CONST_BY_ID, NAMA_ID, altOf, azOf, eqToEnu } from '../lib/sky';
 
@@ -231,6 +233,7 @@ function InfoCard({
   const dso = o.kind === 'dso' && o.refId ? DSO_BY_ID[o.refId] : null;
   const shower = o.kind === 'shower' && o.refId ? SHOWER_BY_ID[o.refId] : null;
   const sw = shower ? showerStatus(shower, now) : null;
+  const learn = galleryFor(o);
   const kind = dso
     ? dsoKind(dso)
     : {
@@ -327,7 +330,14 @@ function InfoCard({
       )}
       <div className="row">
         <button onClick={onPoint}>Tuju</button>
-        <button onClick={() => ctx.setTarget(o)}><Crosshair /> Jadikan target</button>
+        <button onClick={() => ctx.setTarget(o)}>
+          <Crosshair /> Jadikan target
+        </button>
+        {learn && (
+          <button onClick={() => ctx.openGallery(learn.id)}>
+            <BookOpen /> Pelajari
+          </button>
+        )}
         {c && (
           <button
             className="primary"

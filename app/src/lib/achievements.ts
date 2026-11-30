@@ -1,11 +1,13 @@
 import {
   ArrowUpToLine,
+  BookOpen,
   BowArrow,
   Compass,
   Contrast,
   Cross,
   Crown,
   Earth,
+  GraduationCap,
   MoonStar,
   Orbit,
   Smartphone,
@@ -17,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Capture } from './db';
+import { GALLERY, readGallery } from './gallery';
 import { CONST_BY_ID, CONSTELLATIONS, ZODIAC } from './sky';
 
 export interface Achievement {
@@ -139,6 +142,20 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: 'Tepat di Atas Kepala',
     desc: 'Potret rasi yang tingginya > 75°',
     progress: (c) => [c.some((x) => x.altitude > 75) ? 1 : 0, 1],
+  },
+  {
+    id: 'learn10',
+    icon: BookOpen,
+    title: 'Kutu Buku Langit',
+    desc: 'Pelajari 10 objek di Galeri Langit',
+    progress: () => [Math.min(readGallery().size, 10), 10],
+  },
+  {
+    id: 'learnall',
+    icon: GraduationCap,
+    title: 'Ensiklopedia Berjalan',
+    desc: 'Pelajari semua objek di Galeri Langit',
+    progress: () => [readGallery().size, GALLERY.length],
   },
 ];
 
