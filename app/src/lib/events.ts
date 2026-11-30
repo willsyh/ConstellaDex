@@ -1,12 +1,26 @@
 import * as A from 'astronomy-engine';
 import type { AppCtx, PickTarget } from '../App';
-import { lstDeg, type Loc } from './astro';
-import { SHOWERS } from './deepsky';
-import { altOf, azOf, eqToEnu } from './sky';
+import { PLANETS, lstDeg, type Loc } from './astro';
+import { DSO_BY_ID, SHOWERS } from './deepsky';
+import { STARS, altOf, azOf, eqToEnu } from './sky';
 
 export type EventType = 'moon' | 'eclipse' | 'meteor' | 'season' | 'planet' | 'conjunction';
 
+/** Little picture drawn for an event in the calendar grid and cards. */
+export type Glyph =
+  | { g: 'phase'; angle: number; ring?: boolean }
+  | { g: 'moonNear'; color: string; star?: boolean }
+  | { g: 'apsis'; near: boolean }
+  | { g: 'lunarEclipse' }
+  | { g: 'solarEclipse' }
+  | { g: 'meteor' }
+  | { g: 'season' }
+  | { g: 'planet'; color: string; ring?: boolean }
+  | { g: 'elong'; color: string }
+  | { g: 'pair'; a: string; b: string };
+
 export interface SkyEvent {
+  glyph: Glyph;
   id: string;
   type: EventType;
   /** exact moment of the event (peak / closest approach / phase) */
@@ -53,6 +67,7 @@ const PLANET_NAME: Partial<Record<A.Body, string>> = {
   [A.Body.Moon]: 'Bulan',
 };
 const nameOf = (b: A.Body) => PLANET_NAME[b] ?? b;
+const colorOf = (b: A.Body) => (b === A.Body.Moon ? '#f4f1e8' : (PLANETS.find((p) => p.body === b)?.color ?? '#ffffff'));
 const fmtDay = (d: Date) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 
 function altitudeAt(body: A.Body, date: Date, obs: A.Observer) {
@@ -98,7 +113,15 @@ function moonPhases(start: Date, end: Date): SkyEvent[] {
         desc = `Purnama terjadi dekat titik terjauh Bulan dari Bumi, sehingga Bulan tampak sedikit lebih kecil dari biasanya. ${desc}`;
       }
     }
-    out.push({ id: `moon-${when.getTime()}`, type: 'moon', when, title, desc, target: { planet: 'Moon', name: 'Bulan' } });
+    out.push({
+      id: `moon-${when.getTime()}`,
+      type: 'moon',
+      glyph: { g: 'phase', angle: q.quarter * 90, ring: title !== p.title },
+      when,
+      title,
+      desc,
+      target: { planet: 'Moon', name: 'Bulan' },
+    });
   }
   return out;
 }
@@ -116,6 +139,7 @@ function seasons(start: Date, end: Date): SkyEvent[] {
     .map(([t, title, desc]) => ({
       id: `season-${t.date.getTime()}`,
       type: 'season' as const,
+      glyph: { g: 'season' as const },
       when: t.date,
       title,
       desc,
@@ -143,6 +167,7 @@ function lunarEclipses(start: Date, end: Date, obs: A.Observer): SkyEvent[] {
     out.push({
       id: `lecl-${e.peak.date.getTime()}`,
       type: 'eclipse',
+      glyph: { g: 'lunarEclipse' },
       when: e.peak.date,
       title,
       desc: `${base} ${dur}Aman dilihat langsung dengan mata telanjang.`,
@@ -180,6 +205,7 @@ function solarEclipses(start: Date, end: Date, obs: A.Observer): SkyEvent[] {
     out.push({
       id: `secl-${g.peak.date.getTime()}`,
       type: 'eclipse',
+      glyph: { g: 'solarEclipse' },
       when: peakUp ? l.peak.time.date : edge ? edge.time.date : g.peak.date,
       title: SOLAR_ECLIPSE[g.kind],
       desc: `Bulan melintas di depan Matahari. ${local}JANGAN melihat Matahari tanpa kacamata gerhana bersertifikat ISO 12312-2.`,
@@ -207,6 +233,7 @@ function meteorPeaks(start: Date, end: Date): SkyEvent[] {
     out.push({
       id: `met-${s.id}-${when.getFullYear()}`,
       type: 'meteor',
+      glyph: { g: 'meteor' },
       when,
       night: true,
       title: `Puncak Hujan Meteor ${s.name}`,
@@ -228,6 +255,7 @@ function oppositions(start: Date, end: Date): SkyEvent[] {
     out.push({
       id: `opp-${b}-${t.date.getTime()}`,
       type: 'planet',
+      glyph: { g: 'planet', color: colorOf(b), ring: b === A.Body.Saturn },
       when: t.date,
       title: `Oposisi ${nameOf(b)}`,
       desc: `${nameOf(b)} berada berseberangan dengan Matahari: terbit saat senja, terlihat sepanjang malam, dan paling dekat serta paling terang tahun ini (magnitudo ${mag.toFixed(1)}). Waktu terbaik untuk mengamatinya.`,
@@ -245,6 +273,7 @@ function elongations(start: Date, end: Date): SkyEvent[] {
       out.push({
         id: `elong-${b}-${e.time.date.getTime()}`,
         type: 'planet',
+        glyph: { g: 'elong', color: colorOf(b) },
         when: e.time.date,
         title: `${nameOf(b)} di Elongasi Terbesar ${evening ? 'Timur' : 'Barat'}`,
         desc: `${nameOf(b)} berada paling jauh dari Matahari di langit (${e.elongation.toFixed(1)}°), jadi paling mudah dilihat. Cari di ${evening ? 'ufuk barat setelah Matahari terbenam' : 'ufuk timur sebelum fajar'}.`,
@@ -296,6 +325,7 @@ function conjunctions(start: Date, end: Date): SkyEvent[] {
         out.push({
           id: `conj-${a}-${b}-${when.getTime()}`,
           type: 'conjunction',
+          glyph: a === A.Body.Moon ? { g: 'moonNear', color: colorOf(b) } : { g: 'pair', a: colorOf(a), b: colorOf(b) },
           when,
           title,
           desc: `${nameOf(a)} dan ${nameOf(b)} tampak berdekatan, hanya ${s.toFixed(1)}° — ${s < 1 ? 'kurang dari' : 'sekitar ' + Math.max(1, Math.round(s)) + '×'} lebar jari kelingking pada lengan terentang. Paling mudah dilihat di langit ${evening ? 'barat setelah senja' : 'timur sebelum fajar'}.`,
@@ -304,6 +334,91 @@ function conjunctions(start: Date, end: Date): SkyEvent[] {
       }
     }
   return out;
+}
+
+/** Bright stars and clusters on the Moon's path (J2000 RA/Dec, as in the sky catalogue). */
+const MOON_NEIGHBOURS: { name: string; ra: number; dec: number; star: boolean; target: PickTarget }[] = [
+  ...['Aldebaran', 'Regulus', 'Spica', 'Antares', 'Pollux'].flatMap((n) => {
+    const s = STARS.find((x) => x[4] === n);
+    return s ? [{ name: n, ra: s[0], dec: s[1], star: true, target: { kind: 'star' as const, name: n, ra: s[0], dec: s[1], mag: s[2] } }] : [];
+  }),
+  ...[
+    ['M45', 'Pleiades'],
+    ['M44', 'Gugus Sarang Lebah'],
+  ].flatMap(([id, name]) => {
+    const d = DSO_BY_ID[id];
+    return d ? [{ name, ra: d.ra, dec: d.dec, star: false, target: { kind: 'dso' as const, name: d.name, ra: d.ra, dec: d.dec, mag: d.mag, refId: d.id } }] : [];
+  }),
+];
+
+function moonNearStars(start: Date, end: Date): SkyEvent[] {
+  const step = 2 * 3600e3;
+  const t0 = start.getTime() - step,
+    n = Math.ceil((end.getTime() - t0) / step) + 1;
+  const moon = Array.from({ length: n }, (_, i) => A.GeoVector(A.Body.Moon, new Date(t0 + i * step), true));
+  const out: SkyEvent[] = [];
+  for (const o of MOON_NEIGHBOURS) {
+    const r = (o.ra * Math.PI) / 180,
+      dd = (o.dec * Math.PI) / 180;
+    const sv = new A.Vector(Math.cos(dd) * Math.cos(r), Math.cos(dd) * Math.sin(r), Math.sin(dd), new A.AstroTime(start));
+    const sepAt = (t: number) => A.AngleBetween(A.GeoVector(A.Body.Moon, new Date(t), true), sv);
+    const d = moon.map((v) => A.AngleBetween(v, sv));
+    for (let k = 1; k < n - 1; k++) {
+      if (!(d[k] <= d[k - 1] && d[k] < d[k + 1] && d[k] < 6)) continue;
+      let lo = t0 + (k - 1) * step,
+        hi = t0 + (k + 1) * step;
+      for (let it = 0; it < 20; it++) {
+        const m1 = lo + (hi - lo) / 3,
+          m2 = hi - (hi - lo) / 3;
+        if (sepAt(m1) < sepAt(m2)) hi = m2;
+        else lo = m1;
+      }
+      const when = new Date((lo + hi) / 2);
+      if (when < start || when >= end || A.AngleFromSun(A.Body.Moon, when) < 25) continue;
+      const sep = sepAt(when.getTime());
+      out.push({
+        id: `mstar-${o.name}-${when.getTime()}`,
+        type: 'conjunction',
+        glyph: { g: 'moonNear', color: o.star ? '#cfe0ff' : '#9fd8ff', star: true },
+        when,
+        title: `Bulan dekat ${o.name}`,
+        desc:
+          sep < 0.6
+            ? `Bulan melintas sangat dekat ${o.name} (${sep.toFixed(1)}°) — dari sebagian tempat di Bumi, Bulan bahkan menutupinya (okultasi). Menarik dilihat dengan binokuler.`
+            : `Bulan tampak berdekatan dengan ${o.name}, sekitar ${sep.toFixed(1)}°. Patokan mudah untuk menemukan ${o.star ? 'bintang terang ini' : 'gugus bintang ini'}.`,
+        target: o.target,
+      });
+    }
+  }
+  return out;
+}
+
+function lunarApsides(start: Date, end: Date): SkyEvent[] {
+  const out: SkyEvent[] = [];
+  for (let a = A.SearchLunarApsis(start); a.time.date < end; a = A.NextLunarApsis(a)) {
+    const near = a.kind === A.ApsisKind.Pericenter;
+    const km = Math.round(a.dist_km / 100) * 100;
+    out.push({
+      id: `apsis-${a.time.date.getTime()}`,
+      type: 'moon',
+      glyph: { g: 'apsis', near },
+      when: a.time.date,
+      title: near ? 'Bulan di Perigee' : 'Bulan di Apogee',
+      desc: near
+        ? `Bulan berada di titik terdekat orbitnya, ± ${km.toLocaleString('id-ID')} km dari Bumi. Air pasang biasanya sedikit lebih tinggi.`
+        : `Bulan berada di titik terjauh orbitnya, ± ${km.toLocaleString('id-ID')} km dari Bumi — tampak sekitar 12% lebih kecil dibanding saat perigee.`,
+      target: { planet: 'Moon', name: 'Bulan' },
+    });
+  }
+  return out;
+}
+
+/** Which calendar tab an event belongs to. */
+export type EventTab = 'all' | 'moon' | 'meteor' | 'sky';
+export function eventTab(e: SkyEvent): Exclude<EventTab, 'all'> {
+  if (e.type === 'meteor') return 'meteor';
+  if (e.type === 'moon' || e.glyph.g === 'moonNear' || e.glyph.g === 'lunarEclipse') return 'moon';
+  return 'sky';
 }
 
 // ---------- "Lihat di langit" ----------
@@ -371,6 +486,8 @@ export function monthEvents(year: number, month: number, loc: Loc): SkyEvent[] {
     ...oppositions(start, end),
     ...elongations(start, end),
     ...conjunctions(start, end),
+    ...moonNearStars(start, end),
+    ...lunarApsides(start, end),
   ].sort((a, b) => a.when.getTime() - b.when.getTime());
 }
 
