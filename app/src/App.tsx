@@ -42,8 +42,9 @@ export default function App() {
   const [target, setTargetState] = useState<SkyObject | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [night, setNight] = useState(() => localStorage.getItem('night') === '1');
-  // The intro film plays only the first time the app is opened.
-  const [intro, setIntro] = useState(() => localStorage.getItem('introSeen') !== '1');
+  // Full intro film on the first open, the short black-hole dive after that.
+  const [intro, setIntro] = useState(true);
+  const [introShort] = useState(() => localStorage.getItem('introSeen') === '1');
   const endIntro = useCallback(() => {
     localStorage.setItem('introSeen', '1');
     setIntro(false);
@@ -126,7 +127,7 @@ export default function App() {
         </nav>
       </div>
       {/* Outside .app so night mode's red filter doesn't tint the film */}
-      {intro && <IntroSplash onDone={endIntro} />}
+      {intro && <IntroSplash short={introShort} onDone={endIntro} />}
     </>
   );
 }
