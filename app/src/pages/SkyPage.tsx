@@ -3,6 +3,7 @@ import {
   BookOpen,
   Camera,
   CircleCheck,
+  Compass,
   CircleMinus,
   Crosshair,
   Eye,
@@ -20,7 +21,7 @@ import {
 import type { AppCtx } from '../App';
 import SearchSheet from '../components/SearchSheet';
 import { Meteor } from '../components/icons';
-import SkyCanvas, { type AimInfo, type SkyObject } from '../components/SkyCanvas';
+import SkyCanvas, { type AimInfo, type SkyObject, type ViewInfo } from '../components/SkyCanvas';
 import { fmtDate, fmtTime, lstDeg, riseSet, PLANETS, type Loc } from '../lib/astro';
 import { useDeviceBasis } from '../lib/orientation';
 import { galleryFor } from '../lib/gallery';
@@ -33,8 +34,9 @@ export interface SkyLayers {
   solar: boolean;
   dso: boolean;
   meteors: boolean;
+  hud: boolean;
 }
-const DEFAULT_LAYERS: SkyLayers = { lines: true, labels: true, solar: true, dso: false, meteors: true };
+const DEFAULT_LAYERS: SkyLayers = { lines: true, labels: true, solar: true, dso: false, meteors: true, hud: true };
 
 const LAYER_INFO: { key: keyof SkyLayers; icon: LucideIcon | typeof Meteor; label: string; desc: string }[] = [
   { key: 'lines', icon: Spline, label: 'Garis rasi', desc: 'Pola penghubung bintang tiap rasi' },
@@ -42,6 +44,7 @@ const LAYER_INFO: { key: keyof SkyLayers; icon: LucideIcon | typeof Meteor; labe
   { key: 'solar', icon: Orbit, label: 'Tata Surya', desc: 'Matahari, Bulan, planet & garis ekliptika' },
   { key: 'dso', icon: Galaxy, label: 'Objek langit dalam', desc: 'Galaksi, nebula & gugus bintang (Messier)' },
   { key: 'meteors', icon: Meteor, label: 'Hujan meteor', desc: 'Titik radian hujan meteor yang sedang aktif' },
+  { key: 'hud', icon: Compass, label: 'Kompas & koordinat', desc: 'Arah pandang: Az/Alt, RA/Dec & FOV di tengah layar' },
 ];
 
 function useLayers() {
@@ -59,6 +62,90 @@ function useLayers() {
       return n;
     });
   return [layers, toggle] as const;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** RA in hours: "05j 35m 17d" (jam, menit, detik). */
+function fmtRA(raDeg: number) {
+  const t = Math.round((raDeg / 15) * 3600) % (24 * 3600);
+  return `${pad(Math.floor(t / 3600))}j ${pad(Math.floor(t / 60) % 60)}m ${pad(t % 60)}d`;
+}
+/** Declination / altitude: "+22° 01′". */
+function fmtDeg(d: number) {
+  const m = Math.round(Math.abs(d) * 60);
+  return `${d < 0 ? '−' : '+'}${Math.floor(m / 60)}° ${pad(m % 60)}′`;
+}
+const azShort = (az: number) => ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'][Math.round(az / 45) % 8];
+
+/** Compass rose that turns with the view, plus the centre-of-screen coordinates. */
+function SkyHud({ v }: { v: ViewInfo }) {
+  const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
+  return (
+    <div className="sky-hud" aria-label="Arah pandang">
+      <svg className="compass" viewBox="-40 -40 80 80" aria-hidden="true">
+        <circle r="37" className="compass-face" />
+        <g transform={`rotate(${-v.az})`}>
+          {ticks.map((a) => (
+            <line
+              key={a}
+              x1="0"
+              y1={a % 90 === 0 ? -37 : a % 45 === 0 ? -35 : -34}
+              x2="0"
+              y2="-31"
+              transform={`rotate(${a})`}
+              className={a % 45 === 0 ? 'major' : ''}
+            />
+          ))}
+          {(
+            [
+              ['U', 0],
+              ['T', 90],
+              ['S', 180],
+              ['B', 270],
+            ] as const
+          ).map(([l, a]) => (
+            <text
+              key={l}
+              x={Math.sin((a * Math.PI) / 180) * 22}
+              y={-Math.cos((a * Math.PI) / 180) * 22}
+              transform={`rotate(${v.az} ${Math.sin((a * Math.PI) / 180) * 22} ${-Math.cos((a * Math.PI) / 180) * 22})`}
+              className={l === 'U' ? 'north' : ''}
+            >
+              {l}
+            </text>
+          ))}
+        </g>
+        <path d="M0 -39 L-4 -31 L4 -31 Z" className="lubber" />
+        <text y="4" className="heading">
+          {Math.round(v.az) % 360}°
+        </text>
+      </svg>
+      <dl className="coords">
+        <div>
+          <dt>Az</dt>
+          <dd>
+            {v.az.toFixed(1)}° {azShort(v.az)}
+          </dd>
+        </div>
+        <div>
+          <dt>Alt</dt>
+          <dd>{fmtDeg(v.alt)}</dd>
+        </div>
+        <div>
+          <dt>RA</dt>
+          <dd>{fmtRA(v.ra)}</dd>
+        </div>
+        <div>
+          <dt>Dec</dt>
+          <dd>{fmtDeg(v.dec)}</dd>
+        </div>
+        <div>
+          <dt>FOV</dt>
+          <dd>{v.fov.toFixed(0)}°</dd>
+        </div>
+      </dl>
+    </div>
+  );
 }
 
 const azName = (az: number) =>
@@ -79,6 +166,7 @@ export default function SkyPage({
   const [layers, toggleLayer] = useLayers();
   const [layersOpen, setLayersOpen] = useState(false);
   const [aim, setAim] = useState<AimInfo | null>(null);
+  const [viewInfo, setViewInfo] = useState<ViewInfo | null>(null);
   const [locOpen, setLocOpen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
@@ -109,6 +197,8 @@ export default function SkyPage({
         target={ctx.target}
         onSelect={setSel}
         onAim={setAim}
+        onView={layers.hud ? setViewInfo : undefined}
+        centerMark={layers.hud}
       />
 
       <header className="topbar">
@@ -123,6 +213,8 @@ export default function SkyPage({
           <Search />
         </button>
       </header>
+
+      {layers.hud && viewInfo && <SkyHud v={viewInfo} />}
 
       <div className="side-tools">
         <button

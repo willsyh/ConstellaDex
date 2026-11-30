@@ -1078,3 +1078,75 @@ svg.lucide {
 .gd-box.trivia b {
   color: var(--accent);
 }
+
+/* ---------- Sky HUD: compass + coordinates ---------- */
+.sky-hud {
+  position: absolute;
+  left: 12px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.compass {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.6));
+}
+.compass-face {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.compass line {
+  stroke: rgba(200, 212, 255, 0.45);
+  stroke-width: 1;
+}
+.compass line.major {
+  stroke: rgba(220, 230, 255, 0.85);
+  stroke-width: 1.6;
+}
+.compass text {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.compass text.north {
+  fill: #ff7a7a;
+}
+.compass text.heading {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--accent);
+  dominant-baseline: auto;
+}
+.compass .lubber {
+  fill: var(--accent);
+}
+.coords {
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.coords div {
+  display: flex;
+  gap: 8px;
+}
+.coords dt {
+  width: 26px;
+  color: var(--muted);
+}
+.coords dd {
+  margin: 0;
+  font-weight: 600;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BookOpenCheck, ChevronLeft, ChevronRight, Crosshair, Eye, Lightbulb, Telescope, X } from 'lucide-react';
 import type { AppCtx } from '../App';
 import { lstDeg, solarSystem } from '../lib/astro';
@@ -10,7 +10,6 @@ import {
   galleryCredit,
   galleryImage,
   galleryTarget,
-  markGalleryRead,
   readGallery,
   type GalleryCategory,
   type GalleryItem,
@@ -21,13 +20,10 @@ type Filter = 'all' | GalleryCategory;
 
 export default function GalleryPage({ ctx }: { ctx: AppCtx }) {
   const [filter, setFilter] = useState<Filter>('all');
-  const [read, setRead] = useState(readGallery);
   const open = ctx.galleryId ? GALLERY_BY_ID[ctx.galleryId] : null;
+  // Opening an entry marks it read (App.openGallery), and that re-renders this page.
+  const read = readGallery();
   const list = filter === 'all' ? GALLERY : GALLERY.filter((g) => g.category === filter);
-
-  useEffect(() => {
-    if (open) setRead(markGalleryRead(open.id));
-  }, [open]);
 
   return (
     <div className="scroll-page">

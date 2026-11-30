@@ -8,6 +8,7 @@ import TonightPage from './pages/TonightPage';
 import CapturePage from './pages/CapturePage';
 import CollectionPage from './pages/CollectionPage';
 import GalleryPage from './pages/GalleryPage';
+import { markGalleryRead } from './lib/gallery';
 import IntroSplash from './components/IntroSplash';
 
 export type Tab = 'sky' | 'tonight' | 'capture' | 'gallery' | 'collection';
@@ -58,7 +59,10 @@ export default function App() {
   const [galleryId, setGalleryId] = useState<string | null>(null);
   const openGallery = useCallback((id: string | null) => {
     setGalleryId(id);
-    if (id) setTab('gallery');
+    if (id) {
+      markGalleryRead(id);
+      setTab('gallery');
+    }
   }, []);
 
   const setLoc = useCallback((l: Loc) => {

@@ -79,6 +79,15 @@ export function eqToEnu(raDeg: number, decDeg: number, lstDeg: number, latDeg: n
   return [-cd * Math.sin(H), sd * Math.cos(l) - cd * cH * Math.sin(l), sd * Math.sin(l) + cd * cH * Math.cos(l)];
 }
 
+/** Inverse of eqToEnu: local horizon unit vector → [raDeg 0–360, decDeg]. */
+export function enuToEq(v: Vec3, lstDeg: number, latDeg: number): [number, number] {
+  const [E, N, U] = v;
+  const l = latDeg * rad;
+  const dec = Math.asin(Math.max(-1, Math.min(1, N * Math.cos(l) + U * Math.sin(l)))) / rad;
+  const H = Math.atan2(-E, U * Math.cos(l) - N * Math.sin(l)) / rad;
+  return [(((lstDeg - H) % 360) + 360) % 360, dec];
+}
+
 export const altOf = (v: Vec3) => Math.asin(Math.max(-1, Math.min(1, v[2]))) / rad;
 export const azOf = (v: Vec3) => (Math.atan2(v[0], v[1]) / rad + 360) % 360;
 

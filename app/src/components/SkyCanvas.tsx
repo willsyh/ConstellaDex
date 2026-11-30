@@ -11,6 +11,7 @@ import {
   constellationAt,
   cross,
   dot,
+  enuToEq,
   eqToEnu,
   type Basis,
   type Constellation,
@@ -32,6 +33,15 @@ export interface SkyObject {
   constId?: string;
   /** DSO or meteor-shower id, for kind 'dso' / 'shower' */
   refId?: string;
+}
+
+/** Where the centre of the screen points (for the coordinate readout). */
+export interface ViewInfo {
+  az: number;
+  alt: number;
+  ra: number;
+  dec: number;
+  fov: number;
 }
 
 export interface AimInfo {
@@ -59,6 +69,10 @@ interface Props {
   target?: SkyObject | null;
   onSelect?: (o: SkyObject | null) => void;
   onAim?: (a: AimInfo | null) => void;
+  /** Called ~10×/s with the direction of the screen centre */
+  onView?: (v: ViewInfo) => void;
+  /** Small + at the screen centre, marking the point the readout refers to */
+  centerMark?: boolean;
   canvasRef?: MutableRefObject<HTMLCanvasElement | null>;
 }
 
@@ -133,6 +147,7 @@ export default function SkyCanvas(props: Props) {
     const meteors: Meteor[] = [];
     let nextMeteor = 0;
     let lastAim = 0;
+    let lastView = 0;
 
     const frame = () => {
       raf = requestAnimationFrame(frame);
@@ -437,6 +452,21 @@ export default function SkyCanvas(props: Props) {
       // Target marker / off-screen arrow.
       if (P.target) drawTarget(ctx, pr, enu(P.target.ra, P.target.dec), P.target.name, W, H);
 
+      if (P.centerMark && !P.reticle) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 9, H / 2);
+        ctx.lineTo(W / 2 - 3, H / 2);
+        ctx.moveTo(W / 2 + 3, H / 2);
+        ctx.lineTo(W / 2 + 9, H / 2);
+        ctx.moveTo(W / 2, H / 2 - 9);
+        ctx.lineTo(W / 2, H / 2 - 3);
+        ctx.moveTo(W / 2, H / 2 + 3);
+        ctx.lineTo(W / 2, H / 2 + 9);
+        ctx.stroke();
+      }
+
       // Reticle.
       if (P.reticle) {
         ctx.strokeStyle = aimedId ? '#ffd666' : 'rgba(255,255,255,0.75)';
@@ -457,6 +487,17 @@ export default function SkyCanvas(props: Props) {
 
       picks.current = out;
 
+      if (P.onView && performance.now() - lastView > 100) {
+        lastView = performance.now();
+        const [ra, dec] = enuToEq(basis.f, lst, lat);
+        P.onView({
+          az: ((Math.atan2(basis.f[0], basis.f[1]) * 180) / Math.PI + 360) % 360,
+          alt: altOf(basis.f),
+          ra,
+          dec,
+          fov,
+        });
+      }
       if (P.onAim && performance.now() - lastAim > 250) {
         lastAim = performance.now();
         const hit = constellationAt(basis.f, lst, lat, Math.max(8, fov / 5));
