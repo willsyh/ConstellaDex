@@ -136,32 +136,22 @@ h2 {
   height: 100%;
   object-fit: cover;
   display: block;
+  background: #050814;
+  pointer-events: none;
+  /* Hidden until the first frame is playing, so no player placeholder ever shows. */
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
-.intro-skip,
-.intro-sound {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 16px);
-  background: rgba(5, 8, 20, 0.45);
-  border-color: rgba(230, 235, 255, 0.25);
-  backdrop-filter: blur(6px);
+.intro video.playing {
+  opacity: 1;
 }
-.intro-skip {
-  right: 16px;
-  border-radius: 999px;
-  padding: 8px 18px;
-}
-.intro-sound {
-  left: 16px;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.intro-sound .ico {
-  width: 20px;
-  height: 20px;
+/* Belt and braces: no WebKit/Blink media chrome on the intro. */
+.intro video::-webkit-media-controls,
+.intro video::-webkit-media-controls-panel,
+.intro video::-webkit-media-controls-overlay-play-button,
+.intro video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 /* ---------- Sky ---------- */
