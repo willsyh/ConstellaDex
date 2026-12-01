@@ -11,6 +11,7 @@ import GalleryPage from './pages/GalleryPage';
 import { markGalleryRead } from './lib/gallery';
 import IntroSplash from './components/IntroSplash';
 import LocationOnboarding from './components/LocationOnboarding';
+import Tour from './components/Tour';
 
 export type Tab = 'sky' | 'tonight' | 'capture' | 'gallery' | 'collection';
 export type PickTarget = SkyObject | { planet: string; name: string };
@@ -31,6 +32,8 @@ export interface AppCtx {
   /** Sky tab only: all controls hidden so the sky fills the screen */
   immersive: boolean;
   setImmersive: (b: boolean) => void;
+  /** Replay the guided tour with Lintang */
+  startTour: () => void;
   galleryId: string | null;
   /** Open a gallery entry (switching to the Galeri tab), or close it with null */
   openGallery: (id: string | null) => void;
@@ -51,6 +54,8 @@ export default function App() {
   const [loc, setLocState] = useState<Loc>(loadLoc);
   // First launch: no saved location yet, so ask for one (after the intro) before showing the sky.
   const [needLoc, setNeedLoc] = useState(() => !localStorage.getItem('loc'));
+  // ...then, once, the guided tour.
+  const [tour, setTour] = useState(() => !localStorage.getItem('tourDone'));
   const [timeOffset, setTimeOffset] = useState(0);
   const [target, setTargetState] = useState<SkyObject | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
@@ -122,6 +127,7 @@ export default function App() {
     openGallery,
     immersive,
     setImmersive,
+    startTour: () => setTour(true),
   };
 
   return (
@@ -165,6 +171,7 @@ export default function App() {
           }}
         />
       )}
+      {!intro && !needLoc && tour && <Tour ctx={ctx} onDone={() => setTour(false)} />}
     </>
   );
 }

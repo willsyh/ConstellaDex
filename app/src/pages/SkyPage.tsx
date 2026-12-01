@@ -13,6 +13,7 @@ import {
   MapPin,
   Orbit,
   Search,
+  Sparkles,
   Spline,
   Type,
   X,
@@ -311,7 +312,17 @@ export default function SkyPage({
           }}
         />
       )}
-      {layersOpen && <LayersSheet layers={layers} onToggle={toggleLayer} onClose={() => setLayersOpen(false)} />}
+      {layersOpen && (
+        <LayersSheet
+          layers={layers}
+          onToggle={toggleLayer}
+          onClose={() => setLayersOpen(false)}
+          onTour={() => {
+            setLayersOpen(false);
+            ctx.startTour();
+          }}
+        />
+      )}
       {locOpen && (
         <LocationSheet
           loc={ctx.loc}
@@ -477,10 +488,12 @@ function LayersSheet({
   layers,
   onToggle,
   onClose,
+  onTour,
 }: {
   layers: SkyLayers;
   onToggle: (k: keyof SkyLayers) => void;
   onClose: () => void;
+  onTour: () => void;
 }) {
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -505,6 +518,9 @@ function LayersSheet({
             </li>
           ))}
         </ul>
+        <button className="wide tour-replay" onClick={onTour}>
+          <Sparkles /> Ulangi tur bersama Lintang
+        </button>
       </div>
     </div>
   );

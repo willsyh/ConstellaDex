@@ -23,6 +23,7 @@ Setiap malam, di atas kepalamu, ada **4.086 bintang**, **88 rasi**, planet-plane
 - 📸 **Bukan cuma melihat, tapi mengoleksi** — potret ke-88 rasi bintang dan buka 17 pencapaian.
 - 📚 **Belajar sambil menjelajah** — Galeri Langit berisi foto asli NASA, ESA, dan ESO dengan penjelasan yang mudah dipahami.
 - 🗓️ **Tak ketinggalan momen** — kalender gerhana, hujan meteor, supermoon, dan konjungsi planet, lengkap dengan "terlihat dari lokasimu atau tidak".
+- 🛰️ **Ditemani Lintang** — sistem pemandu bintang berwujud jendela hologram yang mengajak pengguna baru berkeliling mengenal setiap fitur.
 - 🇮🇩 **Dibuat untuk langit Indonesia** — nama rasi lokal (Waluku, Gubuk Penceng), kota-kota se-Nusantara, dan tips mengamati dari khatulistiwa.
 - 🔒 **Tanpa akun, tanpa server** — lokasi dan fotomu tidak pernah meninggalkan perangkat.
 
