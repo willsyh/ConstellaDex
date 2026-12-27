@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
+import { introCover } from '../vfx/introCover';
 import { lstDeg, solarSystem, sunAltitude, type BodyPos, type Loc } from '../lib/astro';
 import { DSOS, SHOWERS, dsoClass, showerStatus, type DsoClass, type Shower } from '../lib/deepsky';
 import {
@@ -148,9 +149,13 @@ export default function SkyCanvas(props: Props) {
     let nextMeteor = 0;
     let lastAim = 0;
     let lastView = 0;
+    let drawn = false;
 
     const frame = () => {
       raf = requestAnimationFrame(frame);
+      // Draw once behind the intro (the slow first pass), then wait until it opens.
+      if (introCover.active && drawn) return;
+      drawn = true;
       const P = p.current;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = canvas.clientWidth,

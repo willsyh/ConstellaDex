@@ -1,5 +1,5 @@
 // Copies the film's space scene into the portrait splash project at 1080x1920.
-// Usage: node tools/sync-splash.mjs   (then render video/splash and re-encode to app/public/intro.mp4)
+// Usage: node tools/sync-splash.mjs   (then render video/splash). The app no longer uses this video: its intro is live WebGL, app/src/vfx/.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../film/compositions/space.html', import.meta.url), 'utf8');

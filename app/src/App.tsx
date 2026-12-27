@@ -60,9 +60,12 @@ export default function App() {
   const [target, setTargetState] = useState<SkyObject | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [night, setNight] = useState(() => localStorage.getItem('night') === '1');
-  // Full intro film on the first open, the short black-hole dive after that.
+  // Full intro on the first open, the short black-hole dive after that.
   const [intro, setIntro] = useState(true);
   const [introShort] = useState(() => localStorage.getItem('introSeen') === '1');
+  // The app glides into place as the black hole opens onto it.
+  const [arriving, setArriving] = useState(false);
+  const revealApp = useCallback(() => setArriving(true), []);
   const endIntro = useCallback(() => {
     localStorage.setItem('introSeen', '1');
     setIntro(false);
@@ -132,7 +135,10 @@ export default function App() {
 
   return (
     <>
-      <div className={`app ${night ? 'night' : ''} ${tab === 'sky' ? 'sky-mode' : ''} ${tab === 'sky' && immersive ? 'immersive' : ''}`}>
+      <div
+        className={`app ${night ? 'night' : ''} ${tab === 'sky' ? 'sky-mode' : ''} ${tab === 'sky' && immersive ? 'immersive' : ''} ${arriving ? 'arriving' : ''}`}
+        onAnimationEnd={(e) => e.target === e.currentTarget && setArriving(false)}
+      >
         <main className="page">
           {tab === 'sky' && <SkyPage ctx={ctx} night={night} setNight={setNight} />}
           {tab === 'tonight' && <TonightPage ctx={ctx} />}
@@ -161,8 +167,8 @@ export default function App() {
           ))}
         </nav>
       </div>
-      {/* Outside .app so night mode's red filter doesn't tint the film */}
-      {intro && <IntroSplash short={introShort} onDone={endIntro} />}
+      {/* Outside .app so night mode's red filter doesn't tint the intro */}
+      {intro && <IntroSplash short={introShort} onReveal={revealApp} onDone={endIntro} />}
       {!intro && needLoc && (
         <LocationOnboarding
           onDone={(l) => {
